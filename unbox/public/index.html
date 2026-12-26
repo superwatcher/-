@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>无主货仓</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='7' width='26' height='20' fill='%23a8743c' stroke='%231d1a16' stroke-width='2'/%3E%3Cpath d='M3 14h26M16 7v20' stroke='%231d1a16' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:dark;
+  --wall:#12312f;--wall-2:#0c2423;--rib:#1a403d;--line:#2c5a55;
+  --paper:#f2e8d3;--paper-2:#e2d3b3;--ink:#1d1a16;--ink-2:#62574a;
+  --text:#eef3ea;--dim:#a5bdb5;--hot:#ff7a3c;--gold:#ffd166;
+  --r0:#7d776b;--r1:#1f74c4;--r2:#8440cc;--r3:#c97800;--r4:#d0202e;
+  --num:"DIN Condensed","Avenir Next Condensed","Bahnschrift","Arial Narrow","PingFang SC",sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--text);font:15px/1.55 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  background:repeating-linear-gradient(90deg,var(--wall) 0 34px,var(--rib) 34px 37px,var(--wall-2) 37px 40px) fixed}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+
+/* 顶栏 */
+header{background:var(--wall-2);border-bottom:4px solid var(--hot)}
+.bar{max-width:1320px;margin:auto;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+h1{font-size:25px;line-height:1.1;font-weight:900;letter-spacing:.06em;white-space:nowrap}
+nav{display:flex;gap:4px;margin-right:auto}
+nav button{border:0;background:none;padding:9px 14px;color:var(--dim);font-weight:600;border-radius:4px;white-space:nowrap}
+nav button:hover{color:var(--text)}
+nav button[aria-current=page]{background:var(--rib);color:var(--text)}
+.coins{display:flex;align-items:center;gap:8px;font-size:27px;line-height:1;font-weight:700;color:var(--gold)}
+.coins svg,.price svg{flex:none}
+.btn{min-height:42px;padding:7px 18px;border:0;border-radius:4px;background:var(--hot);color:#241006;font-weight:700;white-space:nowrap;transition:filter .12s,transform .06s}
+.btn:hover:not(:disabled){filter:brightness(1.1)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{background:#33504d;color:#93aaa3}
+.btn.line{background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--text)}
+.btn.line:disabled{color:#7f9891}
+.paper .btn.line,dialog .btn.line{color:var(--ink);box-shadow:inset 0 0 0 1.5px #b7a681}
+
+/* 布局 */
+main{max-width:1320px;margin:auto;padding:22px 20px 60px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:26px}
+h2{font-size:19px;font-weight:800}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:14px}
+.head p{color:var(--dim)}
+.head .end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+
+/* 箱子架 */
+.shelf{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;border-bottom:10px solid #08191a;padding:0 6px}
+.crate{border:0;background:none;padding:8px 4px 0;text-align:center;opacity:.72;transition:opacity .15s,transform .15s}
+.crate svg{display:block;width:100%;max-width:158px;margin:6px auto 0;transition:transform .18s}
+.crate b{display:block;font-size:15px}
+.crate .n{font-size:20px;line-height:1.1;color:var(--gold);font-weight:700}
+.crate:hover,.crate[aria-pressed=true]{opacity:1}
+.crate:hover svg{transform:translateY(-3px)}
+.crate[aria-pressed=true] b{color:var(--hot)}
+.crate[aria-pressed=true] svg{transform:translateY(-6px);filter:drop-shadow(0 0 14px #ff7a3c77)}
+
+/* 传送带 */
+.stage{margin-top:20px;background:#071616;border-radius:6px;padding:16px 0 18px}
+.reels{display:grid;gap:8px;position:relative}
+.reel{position:relative;height:176px;overflow:hidden;background:repeating-linear-gradient(90deg,#0f2524 0 22px,#0b1d1c 22px 24px)}
+.reel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071616,transparent 16% 84%,#071616);pointer-events:none}
+.strip{position:absolute;left:0;top:11px;display:flex;gap:10px;will-change:transform}
+.reels.five .reel{height:92px}
+.needle{position:absolute;z-index:2;left:50%;top:-7px;bottom:-7px;width:3px;margin-left:-1.5px;background:var(--hot);pointer-events:none}
+.needle::before,.needle::after{content:"";position:absolute;left:-7px;border:8.5px solid transparent}
+.needle::before{top:-2px;border-top-color:var(--hot)}
+.needle::after{bottom:-2px;border-bottom-color:var(--hot)}
+.act{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:18px 18px 0}
+.act .btn{min-height:50px;font-size:17px;padding:8px 26px}
+.pity{text-align:center;color:var(--dim);padding:10px 18px 0}
+.pity b{color:var(--text)}
+
+/* 货签：每件物品都是一张纸标签 */
+.tag{--c:var(--r0);position:relative;flex:none;width:134px;height:154px;border:0;padding:10px 8px 8px;text-align:center;color:var(--ink);background:var(--paper);border-radius:4px;box-shadow:inset 0 -6px var(--c);display:flex;flex-direction:column;align-items:center;font-size:14px;line-height:1.3}
+.tag svg.art{width:74px;height:74px;flex:none}
+.tag b{font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag small{font-size:13px;color:var(--ink-2)}
+.tag .rar{color:var(--c);font-weight:700}
+.r1{--c:var(--r1)}.r2{--c:var(--r2)}.r3{--c:var(--r3)}.r4{--c:var(--r4)}
+.tag.r3{background:#fbe9c0}.tag.r4{background:#ffdcd3}
+.tag.shiny::before{content:"闪光";position:absolute;left:0;top:8px;padding:1px 7px;background:var(--ink);color:var(--gold);font-size:12px;font-weight:700}
+.reels.five .strip{top:7px}
+.reels.five .tag{width:104px;height:78px;padding:4px 4px 8px;font-size:13px}
+.reels.five .tag svg.art{width:46px;height:46px}
+.reels.five .tag small{display:none}
+.tag.hit{animation:hit .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes hit{0%{transform:scale(1)}45%{transform:scale(1.13)}100%{transform:scale(1)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
+.grid .tag{width:100%;height:auto;min-height:164px;padding-bottom:15px}
+.odds{margin-top:28px}
+
+/* 开箱结果 */
+.paper{background:var(--paper);color:var(--ink);border-radius:6px}
+.won{margin:16px 18px 0;padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:center}
+.won.one .art{width:112px;height:112px}
+.won h3{font-size:25px;line-height:1.2;font-weight:900}
+.won .rar{color:var(--c);font-weight:800}
+.won .n{font-size:23px;font-weight:700}
+.won .do{display:flex;flex-wrap:wrap;gap:8px}
+.won ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;flex:1 1 100%}
+.won li{color:var(--c);font-weight:700}
+.won li span{color:var(--ink-2);font-weight:400}
+
+/* 背包 */
+.pick{cursor:pointer}
+.tag.on{outline:4px solid var(--hot);outline-offset:-1px}
+.cell{position:relative}
+.lock{position:absolute;right:2px;top:2px;width:36px;height:36px;border:0;background:none;display:grid;place-items:center;color:#a89a7c;border-radius:4px}
+.lock:hover{color:var(--ink)}
+.lock[aria-pressed=true]{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:0;border-radius:4px;padding:6px 12px;background:var(--wall-2);color:var(--dim);font-weight:600}
+.chips button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+.tray{position:sticky;bottom:0;z-index:5;margin-top:16px;padding:12px 16px;background:#071616;border-top:3px solid var(--hot);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.tray p{margin-right:auto}
+.none{padding:46px 20px;text-align:center;color:var(--dim);background:var(--wall-2);border-radius:6px}
+.none .btn{margin-top:14px}
+.book{margin-bottom:28px}
+.miss{background:#1a3a38;color:var(--dim);box-shadow:inset 0 -6px #2c5a55}
+.miss svg.art{filter:brightness(0);opacity:.35}
+.miss small{color:var(--dim)}
+
+/* 右栏 */
+aside section{background:#0c2423f2;border-radius:6px;padding:14px 16px 16px;margin-bottom:16px}
+aside h2{font-size:16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+aside h2 small{font-size:13px;font-weight:400;color:var(--dim)}
+aside ol{list-style:none;margin:0;padding:0}
+aside li{padding:6px 0;border-top:1px solid #1d4441;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#ranks li{display:flex;gap:9px;align-items:baseline}
+#ranks li .n:first-child{width:1.2em;color:var(--dim)}
+#ranks li .n:last-child{margin-left:auto;color:var(--gold);font-size:17px}
+#ranks li.me b{color:var(--hot)}
+.f1{color:#7cc0ff}.f2{color:#cf9fff}.f3{color:#ffbe4d}.f4{color:#ff7f86}.f0{color:#d2cdbf}
+
+/* 对战大厅 */
+#gear{display:flex;flex-wrap:wrap;gap:14px}
+.slot{width:170px}.slot p{color:var(--dim);margin-bottom:5px}
+.slot .tag{width:100%;height:186px;padding-bottom:14px}
+.tag.empty{background:var(--wall-2);color:var(--text);box-shadow:inset 0 0 0 2px var(--line);justify-content:center;gap:4px}
+.tag.empty small{color:var(--dim)}
+.maphead{margin-top:28px}
+#maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.map{overflow:hidden;display:flex;flex-direction:column}
+.map canvas{display:block;width:100%}
+.map div{padding:14px 16px 16px;display:flex;flex-direction:column;flex:1;align-items:flex-start}
+.map h3{font-size:19px}.map p{color:#50473b}.map .in{margin:8px 0 12px;font-weight:600;color:var(--ink)}
+.map .btn{margin-top:auto}
+#gearD{width:min(680px,calc(100vw - 32px))}
+#gearL{margin-top:16px;max-height:52vh;overflow:auto;padding:4px}
+#gearL .tag{background:#fffaf0}
+
+/* 对战画面 */
+.fighting{overflow:hidden}
+#field{position:fixed;inset:0;z-index:15;background:#071616;user-select:none;-webkit-user-select:none}
+#arena{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#field .btn.line{background:#071616d9;min-height:38px;padding:5px 14px}
+.fTop{position:absolute;top:0;left:50%;transform:translateX(-50%);padding:6px 20px 8px;background:#071616d9;text-align:center;border-radius:0 0 6px 6px;pointer-events:none}
+.fTop span{display:block;font-size:13px;color:var(--dim)}.fTop b{font-size:34px;line-height:1}.fTop .low{color:var(--hot)}
+#fBoard,#fKills{list-style:none;margin:0;padding:0}
+#fBoard{position:absolute;left:14px;top:14px;width:178px;padding:7px 12px;background:#071616d9;border-radius:6px;pointer-events:none}
+#fBoard li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:14px}
+#fBoard i{width:10px;height:10px;border-radius:50%;flex:none}#fBoard span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fBoard b{margin-left:auto;font-size:18px;line-height:1.2}#fBoard .me{color:var(--gold);font-weight:700}
+.fRight{position:absolute;right:14px;top:14px;text-align:right;pointer-events:none}
+.fRight>div{display:flex;gap:8px;justify-content:flex-end;pointer-events:auto}
+#fKills{margin-top:10px;font-size:14px}#fKills li{margin-bottom:4px;padding:3px 10px;background:#071616b8;border-radius:4px;width:fit-content;margin-left:auto}#fKills .me{color:var(--hot)}
+.fBar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;pointer-events:none;max-width:calc(100vw - 24px)}
+.hp{position:relative;width:min(300px,40vw);height:28px;background:#071616e6;border-radius:4px;overflow:hidden;text-align:center}
+.hp i{position:absolute;inset:0 auto 0 0;background:#3f9d5a;transition:width .1s}.hp span{position:relative;font-size:19px;line-height:28px;font-weight:700}
+#fDash{border:0;border-radius:4px;height:28px;padding:0 12px;font-size:14px;font-weight:700;background:var(--gold);color:#2b1c04;white-space:nowrap;pointer-events:auto}
+#fDash.off{background:#071616e6;color:var(--dim)}
+#fCoin{font-size:19px;font-weight:700;color:var(--gold);white-space:nowrap;text-shadow:0 0 4px #000}
+#fTip{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);padding:8px 16px;background:#071616e6;border-radius:4px;text-align:center;pointer-events:none}
+.ph{display:none}
+@media(pointer:coarse){.pc{display:none}.ph{display:inline}}
+#fDead{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);padding:16px 34px;background:#071616e6;border-radius:6px;text-align:center;pointer-events:none}
+#fDead h2{font-size:26px;color:var(--hot)}
+#fEnd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;padding:22px 26px}
+#fEnd h2{font-size:27px;margin-bottom:10px}#fEnd p{margin:12px 0 16px;color:#50473b}
+#fEnd table{width:100%;border-collapse:collapse}#fEnd th{font-size:13px;font-weight:600;color:var(--ink-2);text-align:left}#fEnd td{padding:5px 0;border-top:1px solid #d3c3a0}#fEnd td.n{font-size:19px;font-weight:700}#fEnd .me{color:#b0400c;font-weight:700}
+.stick{position:absolute;width:104px;height:104px;margin:-52px;border-radius:50%;background:#ffffff22;box-shadow:inset 0 0 0 2px #ffffff55;pointer-events:none}
+.stick i{position:absolute;left:31px;top:31px;width:42px;height:42px;border-radius:50%;background:#fff9}
+@media(max-width:820px){#maps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.slot{width:calc(33.33% - 10px)}.slot .tag{height:176px}#fBoard{top:62px;width:138px;font-size:13px}#fBoard li:nth-child(n+5){display:none}.fTop{left:14px;transform:none;padding:4px 12px 6px}.fTop b{font-size:26px}#fDash{height:52px}#fTip{bottom:86px}}
+
+dialog{border:0;border-radius:6px;background:var(--paper);color:var(--ink);padding:26px;width:min(430px,calc(100vw - 32px));color-scheme:light}
+dialog::backdrop{background:#041010d9}
+dialog h2{font-size:23px;margin-bottom:6px}
+dialog p{color:#50473b}
+dialog label{display:block;margin:16px 0 5px;font-weight:700}
+dialog input{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid #b7a681;border-radius:4px;background:#fffaf0}
+dialog :focus-visible{outline-color:#b84a14}
+dialog .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.err{color:#a81822;margin-top:10px;min-height:1.5em}
+.code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:#fffaf0;padding:10px 12px;border-radius:4px;margin-top:10px;user-select:all}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:30;max-width:calc(100vw - 32px);padding:11px 20px;background:var(--ink);color:var(--paper);border-radius:4px;box-shadow:0 6px 24px #0008;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#sparks{position:fixed;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
+
+@media(max-width:960px){
+  main{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+  .bar{padding:10px 14px;gap:8px 14px}
+  h1{margin-right:auto}
+  nav{order:5;width:100%;margin:0}
+  nav button{flex:1;padding:10px 4px}
+  main{padding:16px 14px 50px}
+  .shelf{display:flex;overflow-x:auto;scroll-snap-type:x proximity}
+  .crate{flex:0 0 116px;scroll-snap-align:center}
+  .act .btn{flex:1 1 130px;padding:8px 10px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>无主货仓</h1>
+  <nav aria-label="页面">
+    <button data-tab="open">开箱</button><button data-tab="war">对战</button><button data-tab="bag">背包</button><button data-tab="book">图鉴</button>
+  </nav>
+  <div class="coins" title="金币"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd166" stroke="#8a5a12" stroke-width="2"/><path d="M8 8h8v8H8z" fill="none" stroke="#8a5a12" stroke-width="2"/></svg><span class="n" id="coins">0</span></div>
+  <button class="btn" id="claim">领补给</button>
+  <button class="btn line" id="who"></button>
+</div></header>
+
+<main>
+  <div>
+    <section id="t-open">
+      <div class="shelf" id="shelf" role="group" aria-label="选择箱子"></div>
+      <div class="stage">
+        <div class="reels" id="reels"></div>
+        <div id="won" aria-live="polite"></div>
+        <div class="act" id="act">
+          <button class="btn" id="open1"></button><button class="btn" id="open5"></button>
+          <button class="btn line" id="mute"></button>
+        </div>
+        <p class="pity" id="pity"></p>
+      </div>
+      <div class="odds"><div class="head"><h2 id="oddsT"></h2><p id="oddsP"></p></div><div class="grid" id="odds"></div></div>
+    </section>
+    <section id="t-war" hidden>
+      <div class="head"><h2>上场装备</h2><p>用开箱得到的物品，稀有度越高越强。</p></div>
+      <div id="gear"></div>
+      <div class="head maphead"><h2>选一张地图</h2><p id="warP"></p></div>
+      <div id="maps"></div>
+    </section>
+    <section id="t-bag" hidden>
+      <div class="head"><h2 id="bagT"></h2><div class="chips" id="chips" role="group" aria-label="按稀有度筛选"></div>
+        <div class="end"><button class="btn line" id="pickAll">全选当前</button></div></div>
+      <div id="bag"></div>
+      <div class="tray" id="tray"><p id="trayP"></p><button class="btn line" id="clear">取消选择</button><button class="btn" id="craft">合成</button><button class="btn" id="sell">卖掉</button></div>
+    </section>
+    <section id="t-book" hidden></section>
+  </div>
+  <aside>
+    <section><h2>最新动态 <small id="online"></small></h2><ol id="feed"></ol></section>
+    <section><h2>身家排行 <small>金币加背包</small></h2><ol id="ranks"></ol></section>
+  </aside>
+</main>
+
+<dialog id="login">
+  <form id="loginF">
+    <h2>登记一个名字</h2>
+    <p>登记后送你 1000 金币开第一批箱子。金币只能在这里玩，不能充值也不能提现。</p>
+    <label for="name">名字</label><input id="name" maxlength="12" autocomplete="nickname" required>
+    <div class="do"><button class="btn">进仓开箱</button></div>
+  </form>
+  <form id="codeF">
+    <label for="code">已有存档？填存档码</label><input id="code" autocomplete="off" spellcheck="false" required>
+    <div class="do"><button class="btn line">读取存档</button></div>
+  </form>
+  <p class="err" id="loginE" role="alert"></p>
+</dialog>
+<dialog id="acct">
+  <h2 id="acctT"></h2><p id="acctP"></p>
+  <p style="margin-top:14px">换浏览器或换设备时，用这串存档码找回背包。拿到它的人都能动你的背包，别发给别人。</p>
+  <div class="code" id="codeV" hidden></div>
+  <div class="do"><button class="btn" id="codeB">显示存档码</button><button class="btn line" data-close>关闭</button></div>
+</dialog>
+<dialog id="ask"><h2 id="askT"></h2><p id="askP"></p><div class="do"><button class="btn" id="askY"></button><button class="btn line" data-close>取消</button></div></dialog>
+<div id="field" hidden>
+  <canvas id="arena" aria-label="对战画面"></canvas>
+  <div class="fTop"><span id="fMap"></span><b class="n" id="fTime"></b></div>
+  <ol id="fBoard"></ol>
+  <div class="fRight"><div><button class="btn line" id="fGear">换武器</button><button class="btn line" id="fLeave">离开</button></div><ol id="fKills"></ol></div>
+  <div class="fBar"><div class="hp"><i id="fHp"></i><span class="n" id="fHpN"></span></div><button id="fDash"></button><span class="n" id="fCoin"></span></div>
+  <p id="fTip"><span class="pc">WASD 移动，鼠标瞄准，按住左键攻击，空格冲刺，Esc 离开</span><span class="ph">左半屏拖动移动，右半屏拖动瞄准并攻击，点右下角冲刺</span></p>
+  <div id="fDead" hidden><h2>你被击败了</h2><p id="fDeadN"></p></div>
+  <div id="fEnd" class="paper" hidden><h2 id="fEndT"></h2><div id="fEndL"></div><p id="fEndP"></p><button class="btn" id="fEndX">离开地图</button></div>
+  <div class="stick" id="sMove" hidden><i></i></div><div class="stick" id="sAim" hidden><i></i></div>
+</div>
+<dialog id="gearD"><h2 id="gearT"></h2><p id="gearP"></p><div class="grid" id="gearL"></div><div class="do"><button class="btn" id="gearN">卸下</button><button class="btn line" data-close>关闭</button></div></dialog>
+<canvas id="sparks" aria-hidden="true"></canvas>
+<div id="toast" role="status"></div>
+
+<script src="/battle.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
+const fmt = n => Math.round(n).toLocaleString('zh-CN');
+const store = {
+  get(k) { try { return localStorage.getItem('unbox.' + k) } catch { return null } },
+  set(k, v) { try { localStorage.setItem('unbox.' + k, v) } catch {} }
+};
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+
+let cat, items = {}, me = null, token = store.get('token');
+let box = store.get('box') || 'dock', busy = false, filter = -1, claimAt = 0, tab = 'open';
+const chosen = new Set();
+
+/* ---------- 请求 ---------- */
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch('/api/' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { ...(token && { 'X-Token': token }), ...(body && { 'Content-Type': 'application/json' }) },
+      body: body && JSON.stringify(body)
+    });
+  } catch { throw Object.assign(new Error('连不上服务器，看看它是不是关了'), { status: 0 }) }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || '服务器出错了'), { status: r.status });
+  return data;
+}
+let toastT;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600) }
+function setMe(m) {
+  me = m; claimAt = Date.now() + m.claimIn * 1000;
+  const have = new Set(m.items.map(i => i.id));
+  for (const id of chosen) if (!have.has(id)) chosen.delete(id);
+  draw();
+}
+
+/* ---------- 图形：一种形状配三种颜色 ---------- */
+const INK = 'stroke="#1d1a16" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+const SHAPES = {
+  sword: (a, b, c) => `<g transform="rotate(45 32 32)"><path d="M27 42V9l5-7 5 7v33z" fill="${a}" ${INK}/><path d="M32 9v32" stroke="${c}" stroke-width="2.4"/><path d="M29 47h6v11h-6z" fill="${b}" ${INK}/><path d="M18 41h28v6H18z" fill="${c}" ${INK}/><circle cx="32" cy="60" r="3.2" fill="${c}" ${INK}/></g>`,
+  dagger: (a, b, c) => `<g transform="rotate(45 32 32)"><path d="M25 36V19l7-13 7 13v17z" fill="${a}" ${INK}/><path d="M32 15v20" stroke="${c}" stroke-width="2.4"/><path d="M28 41h8v15h-8z" fill="${b}" ${INK}/><path d="M28 46h8M28 51h8" stroke="#1d1a16" stroke-width="1.6"/><path d="M20 36h24v5H20z" fill="${c}" ${INK}/></g>`,
+  axe: (a, b, c) => `<path d="M29 6h6v54h-6z" fill="${b}" ${INK}/><path d="M35 11c9 0 16-3 20-6 5 11 4 23-2 31-5-5-11-8-18-8z" fill="${a}" ${INK}/><path d="M55 5c5 11 4 23-2 31" fill="none" stroke="${c}" stroke-width="3"/><path d="M29 12l-11 7 11 8z" fill="${a}" ${INK}/>`,
+  hammer: (a, b, c) => `<path d="M28 24h8v36h-8z" fill="${b}" ${INK}/><path d="M28 44h8M28 50h8" stroke="#1d1a16" stroke-width="1.6"/><path d="M11 8h36l7 8-7 10H11z" fill="${a}" ${INK}/><path d="M11 8h9v18h-9zM29 8h7v18h-7z" fill="${c}" ${INK}/>`,
+  bow: (a, b, c) => `<path d="M18 5c30 6 30 48 0 54" fill="none" stroke="#1d1a16" stroke-width="9" stroke-linecap="round"/><path d="M18 5c30 6 30 48 0 54" fill="none" stroke="${a}" stroke-width="4.6" stroke-linecap="round"/><path d="M18 5v54" stroke="${b}" stroke-width="2"/><path d="M8 32h42" stroke="#1d1a16" stroke-width="5"/><path d="M8 32h42" stroke="${b}" stroke-width="2.2"/><path d="M48 25l12 7-12 7z" fill="${c}" ${INK}/><path d="M5 26h8l4 6-4 6H5l4-6z" fill="${c}" ${INK}/>`,
+  staff: (a, b, c) => `<path d="M29 24h6v37h-6z" fill="${b}" ${INK}/><path d="M29 29C15 27 13 13 20 5c1 9 5 12 9 14M35 29c14-2 16-16 9-24-1 9-5 12-9 14" fill="${a}" ${INK}/><circle cx="32" cy="15" r="7.5" fill="${c}" ${INK}/><path d="M29 12.5l3-1.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M26 34h12v5H26z" fill="${a}" ${INK}/>`,
+  shield: (a, b, c) => `<path d="M32 4l24 8v18c0 15-10 25-24 30C18 55 8 45 8 30V12z" fill="${b}" ${INK}/><path d="M32 11l17 6v13c0 11-7 18-17 23-10-5-17-12-17-23V17z" fill="${a}" ${INK}/><path d="M32 11v42M15 29h34" stroke="${b}" stroke-width="3.4"/><circle cx="32" cy="29" r="6.5" fill="${c}" ${INK}/>`,
+  helm: (a, b, c) => `<path d="M10 34C10 16 20 8 32 8s22 8 22 26v20l-13 5V38H23v21l-13-5z" fill="${a}" ${INK}/><path d="M14 30h36v8H14z" fill="${b}" ${INK}/><path d="M20 34h9M35 34h9" stroke="${c}" stroke-width="3"/><path d="M28 3h8v27h-8z" fill="${c}" ${INK}/>`,
+  ring: (a, b, c) => `<circle cx="32" cy="41" r="17" fill="none" stroke="#1d1a16" stroke-width="11"/><circle cx="32" cy="41" r="17" fill="none" stroke="${a}" stroke-width="6.4"/><path d="M19 48a15 15 0 0 0 10 8" fill="none" stroke="${b}" stroke-width="3" stroke-linecap="round"/><path d="M20 12l6-8h12l6 8-12 15z" fill="${c}" ${INK}/><path d="M20 12h24M27 12l5 14 5-14" fill="none" stroke="#1d1a16" stroke-width="1.6"/>`,
+  flask: (a, b, c) => `<path d="M25 13h14v11l13 22c4 8-1 14-8 14H20c-7 0-12-6-8-14l13-22z" fill="${b}" ${INK}/><path d="M18 40h28l4 8c2 5-1 9-6 9H20c-5 0-8-4-6-9z" fill="${a}"/><path d="M25 5h14v9H25z" fill="${c}" ${INK}/><circle cx="26" cy="48" r="2.6" fill="${b}"/><circle cx="36" cy="51" r="1.9" fill="${b}"/>`,
+  gem: (a, b, c) => `<path d="M17 9h30l12 16-27 33L5 25z" fill="${a}" ${INK}/><path d="M17 9l5 16L32 9l10 16 5-16" fill="${c}" stroke="#1d1a16" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 25h17l10 33z" fill="${b}" stroke="#1d1a16" stroke-width="1.8" stroke-linejoin="round"/><path d="M22 25h20L32 58M42 25h17" fill="none" stroke="#1d1a16" stroke-width="1.8"/>`,
+  crown: (a, b, c) => `<path d="M9 48L5 18l14 12L32 9l13 21 14-12-4 30z" fill="${a}" ${INK}/><path d="M9 47h46v10H9z" fill="${b}" ${INK}/><circle cx="32" cy="9" r="4.4" fill="${c}" ${INK}/><circle cx="6" cy="18" r="3.6" fill="${c}" ${INK}/><circle cx="58" cy="18" r="3.6" fill="${c}" ${INK}/><path d="M32 30l6 7-6 7-6-7z" fill="${c}" ${INK}/>`,
+  mask: (a, b, c) => `<path d="M9 13c14-6 32-6 46 0 2 21-6 40-23 47C15 53 7 34 9 13z" fill="${a}" ${INK}/><path d="M15 27c5-6 11-5 14 1-4 5-10 5-14-1zM49 27c-5-6-11-5-14 1 4 5 10 5 14-1z" fill="#1d1a16"/><path d="M25 46c4 3 10 3 14 0" fill="none" stroke="#1d1a16" stroke-width="3" stroke-linecap="round"/><path d="M32 11l5 7-5 7-5-7z" fill="${c}" ${INK}/><path d="M13 36l7 2M14 42l7 1M51 36l-7 2M50 42l-7 1" stroke="${b}" stroke-width="3" stroke-linecap="round"/>`,
+  lantern: (a, b, c) => `<path d="M22 13a10 10 0 0 1 20 0" fill="none" stroke="#1d1a16" stroke-width="3"/><path d="M17 24l6-11h18l6 11z" fill="${a}" ${INK}/><path d="M19 24h26v26H19z" fill="${c}" ${INK}/><path d="M32 29c6 7 5 15 0 16-5-1-6-9 0-16z" fill="#fff7dc" stroke="#1d1a16" stroke-width="1.6"/><path d="M25 24v26M39 24v26" stroke="${b}" stroke-width="2.6"/><path d="M15 50h34v9H15z" fill="${a}" ${INK}/>`,
+  key: (a, b, c) => `<g transform="rotate(-45 32 32)"><path d="M28 28h34v8h-5v8h-6v-8h-4v6h-6v-6H28z" fill="${a}" ${INK}/><circle cx="17" cy="32" r="14" fill="${a}" ${INK}/><circle cx="17" cy="32" r="6" fill="${b}" ${INK}/><path d="M30 28h5v8h-5z" fill="${c}" ${INK}/></g>`,
+  watch: (a, b, c) => `<path d="M28 9h8v8h-8z" fill="${a}" ${INK}/><circle cx="32" cy="7" r="4.6" fill="none" stroke="#1d1a16" stroke-width="2.6"/><circle cx="32" cy="38" r="22" fill="${a}" ${INK}/><circle cx="32" cy="38" r="15.5" fill="${b}" ${INK}/><path d="M32 28v10l7 5" fill="none" stroke="${c}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 24.5v1.500M45 38h-1.500M32 51.500V50M19 38h1.500" stroke="#1d1a16" stroke-width="2"/>`
+};
+const art = d => `<svg class="art" viewBox="-2 -2 68 68" aria-hidden="true">${SHAPES[d.shape](...d.colors)}</svg>`;
+function crateArt(c) {
+  const p = c.paint, t = c.trim;
+  return `<svg viewBox="0 0 160 118" aria-hidden="true"><path d="M14 30L34 10h92l20 20z" fill="${t}" ${INK}/><path d="M14 30h132v80H14z" fill="${p}" ${INK}/>
+  <path d="M14 50h132M14 70h132M14 90h132" stroke="#1d1a16" stroke-opacity=".32" stroke-width="2"/><path d="M14 30h16v80H14zM130 30h16v80h-16z" fill="${t}" ${INK}/>
+  <path d="M30 30h100v9H30zM30 101h100v9H30z" fill="${t}" ${INK}/><rect x="60" y="50" width="40" height="38" fill="#f2e8d3" ${INK}/><path d="M80 57c-8 0-10 9-4 12v6h8v-6c6-3 4-12-4-12z" fill="#1d1a16"/>
+  <g fill="#f2e8d3" stroke="#1d1a16" stroke-width="1.2"><circle cx="22" cy="38" r="2.600"/><circle cx="22" cy="102" r="2.600"/><circle cx="138" cy="38" r="2.600"/><circle cx="138" cy="102" r="2.600"/></g></svg>`;
+}
+const wear = q => q < .25 ? '破旧' : q < .5 ? '旧货' : q < .8 ? '良好' : '崭新';
+function tag(d, third, shiny, kind = 'div') {
+  const t = el(kind, `tag r${d.rarity}${shiny ? ' shiny' : ''}`);
+  t.innerHTML = art(d);
+  t.append(el('b', '', d.name), el('small', 'rar', cat.rarities[d.rarity].name));
+  if (third) t.append(el('small', '', third));
+  return t;
+}
+
+/* ---------- 声音 ---------- */
+let ac, mute = store.get('mute') === '1';
+function beep(f, len = .05, vol = .05, type = 'square', at = 0) {
+  if (mute) return;
+  try {
+    ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch {}
+}
+const CHORD = [[262], [330, 392], [392, 494, 587], [392, 523, 659, 784], [392, 523, 659, 784, 1047, 1319]];
+const fanfare = r => CHORD[r].forEach((f, i) => beep(f, .5, .09, 'triangle', i * .09));
+
+/* ---------- 火花 ---------- */
+const sc = $('sparks'), sx = sc.getContext('2d'); let bits = [], sparkOn = false;
+function sparks(rarity) {
+  if (calm.matches || rarity < 3) return;
+  sc.width = innerWidth; sc.height = innerHeight;
+  const r = $('reels').getBoundingClientRect(), colors = rarity === 4 ? ['#ff5a3c', '#ffd166', '#fff3d6'] : ['#ffb52e', '#ffe2a0'];
+  for (let i = 0; i < (rarity === 4 ? 170 : 80); i++) {
+    const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 460;
+    bits.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 180, t: .8 + Math.random() * .8, s: 3 + Math.random() * 5, c: colors[i % colors.length] });
+  }
+  if (sparkOn) return; sparkOn = true;
+  let last = performance.now();
+  requestAnimationFrame(function step(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    sx.clearRect(0, 0, sc.width, sc.height);
+    bits = bits.filter(b => (b.t -= dt) > 0);
+    for (const b of bits) { b.vy += 720 * dt; b.x += b.vx * dt; b.y += b.vy * dt; sx.globalAlpha = Math.min(1, b.t * 2); sx.fillStyle = b.c; sx.fillRect(b.x, b.y, b.s, b.s) }
+    if (bits.length) requestAnimationFrame(step); else sparkOn = false;
+  });
+}
+
+/* ---------- 开箱 ---------- */
+const WIN = 42;
+// 传送带上的陪跑物品也按公布的真实概率抽，不会故意摆高级货
+function filler(caseId) {
+  const pool = cat.items.filter(i => i.case === caseId);
+  let x = Math.random() * pool.reduce((s, i) => s + i.odds, 0);
+  return pool.find(i => (x -= i.odds) < 0) || pool[0];
+}
+function buildReels(caseId, won) {
+  const root = $('reels'), n = won ? won.length : 1;
+  root.className = 'reels' + (n > 1 ? ' five' : '');
+  root.replaceChildren(el('div', 'needle'));
+  return Array.from({ length: n }, (_, k) => {
+    const reel = el('div', 'reel'), strip = el('div', 'strip');
+    for (let i = 0; i < (won ? WIN + 8 : 16); i++) {
+      const hit = won && i === WIN, d = hit ? items[won[k].d] : filler(caseId);
+      strip.append(tag(d, '', false));
+    }
+    reel.append(strip); root.append(reel);
+    const w = strip.children[0].offsetWidth + 10, mid = reel.clientWidth / 2;
+    const at = i => mid - i * w - (w - 10) / 2;
+    strip.style.transform = `translateX(${at(5)}px)`;
+    return { strip, w, from: at(5), to: at(WIN) + (Math.random() - .5) * (w - 10) * .72, mid };
+  });
+}
+let skip = null;
+function spin(reels, won) {
+  return new Promise(done => {
+    const quick = calm.matches, base = quick ? 300 : 5000, start = performance.now(); let ended = false, lastTick = -1;
+    const total = base + (quick ? 0 : (reels.length - 1) * 380), stopped = new Set();
+    const settle = k => {
+      if (stopped.has(k)) return; stopped.add(k);
+      const r = reels[k], t = r.strip.children[WIN];
+      r.strip.style.transform = `translateX(${r.to}px)`;
+      if (won[k].s) t.classList.add('shiny');
+      t.classList.add('hit');
+      if (reels.length > 1 && !ended) beep(260 + items[won[k].d].rarity * 130, .16, .07, 'triangle');
+    };
+    const end = () => { if (ended) return; ended = true; skip = null; clearTimeout(guard); reels.forEach((_, k) => settle(k)); done() };
+    const guard = setTimeout(end, total + 250); // 标签页切到后台时动画会停，用它兜底
+    skip = end;
+    requestAnimationFrame(function step(now) {
+      if (ended) return;
+      reels.forEach((r, k) => {
+        if (stopped.has(k)) return;
+        const p = Math.min(1, Math.max(0, now - start) / (base + (quick ? 0 : k * 380)));
+        const x = r.from + (r.to - r.from) * (1 - Math.pow(1 - p, 4));
+        r.strip.style.transform = `translateX(${x}px)`;
+        if (k === reels.length - 1) { const i = Math.floor((r.mid - x) / r.w); if (i !== lastTick) { lastTick = i; beep(1150, .02, .03) } }
+        if (p === 1) settle(k);
+      });
+      if (stopped.size === reels.length) end(); else requestAnimationFrame(step);
+    });
+  });
+}
+async function open(count) {
+  if (busy || !me) return;
+  busy = true; $('won').replaceChildren(); drawOpen();
+  beep(140, .12, .08, 'sawtooth');
+  try {
+    const r = await api('open', { case: box, count });
+    $('coins').textContent = fmt(r.me.coins);
+    const reels = buildReels(box, r.won);
+    $('open1').disabled = false; $('open1').textContent = '跳过动画';
+    await spin(reels, r.won);
+    const best = Math.max(...r.won.map(i => items[i.d].rarity));
+    fanfare(best); sparks(best);
+    busy = false; setMe(r.me); showWon(r.won);
+  } catch (e) { busy = false; fail(e); if (me) drawOpen() }
+}
+function showWon(won) {
+  const w = el('div', 'won paper'), sum = won.reduce((s, i) => s + i.v, 0), acts = el('div', 'do');
+  const sell = el('button', 'btn', `${won.length > 1 ? '全部卖掉' : '卖掉'} +${fmt(sum)}`), keep = el('button', 'btn line', '收进背包');
+  sell.onclick = async () => { sell.disabled = true; if (await sellIds(won.map(i => i.id))) $('won').replaceChildren(); else sell.disabled = false };
+  keep.onclick = () => $('won').replaceChildren();
+  acts.append(sell, keep);
+  if (won.length === 1) {
+    const i = won[0], d = items[i.d], t = el('div');
+    w.classList.add('one', 'r' + d.rarity); w.innerHTML = art(d);
+    t.append(el('p', 'rar', cat.rarities[d.rarity].name + (i.s ? '，闪光' : '')), el('h3', '', d.name), el('p', '', `品相${wear(i.q)}，值 ${fmt(i.v)} 金币`));
+    w.append(t, acts);
+  } else {
+    const ul = el('ul');
+    for (const i of won) { const d = items[i.d], li = el('li', 'r' + d.rarity, `${d.name}${i.s ? '（闪光）' : ''} `); li.append(el('span', '', fmt(i.v))); ul.append(li) }
+    w.append(ul, acts);
+  }
+  $('won').replaceChildren(w);
+}
+
+/* ---------- 背包操作 ---------- */
+async function sellIds(ids) {
+  try { const r = await api('sell', { ids }); setMe(r.me); beep(880, .09, .06, 'triangle'); beep(1320, .16, .06, 'triangle', .07); toast(`卖掉 ${ids.length} 件，得到 ${fmt(r.gain)} 金币`); return true }
+  catch (e) { fail(e); return false }
+}
+function ask(title, text, yes, fn) {
+  $('askT').textContent = title; $('askP').textContent = text; $('askY').textContent = yes;
+  $('askY').onclick = () => { $('ask').close(); fn() };
+  $('ask').showModal();
+}
+const free = i => !i.l && !Battle.worn(i.id);
+const picked = () => me.items.filter(i => chosen.has(i.id));
+const shown = () => me.items.filter(i => filter < 0 || items[i.d].rarity === filter).sort((a, b) => items[b.d].rarity - items[a.d].rarity || b.v - a.v || a.id - b.id);
+function sellPicked() {
+  const list = picked(), sum = list.reduce((s, i) => s + i.v, 0), top = list.filter(i => items[i.d].rarity >= 3).length;
+  const go = () => sellIds(list.map(i => i.id));
+  if (list.length > 5 || top) ask(`卖掉 ${list.length} 件物品？`, `共得到 ${fmt(sum)} 金币${top ? `，其中有 ${top} 件传说或神话` : ''}。卖掉后不能找回。`, '卖掉', go); else go();
+}
+async function craftPicked() {
+  try {
+    $('craft').disabled = true;
+    const r = await api('craft', { ids: [...chosen] }), i = r.won[0], d = items[i.d];
+    setMe(r.me); fanfare(d.rarity); toast(`合成出${cat.rarities[d.rarity].name}「${d.name}」，值 ${fmt(i.v)} 金币`);
+  } catch (e) { fail(e); drawTray() }
+}
+
+/* ---------- 绘制 ---------- */
+function draw() {
+  $('who').textContent = me.name;
+  if (!busy) $('coins').textContent = fmt(me.coins);
+  drawClaim(); drawOpen();
+  if (tab === 'bag') drawBag();
+  if (tab === 'war') Battle.lobby();
+  if (tab === 'book') drawBook();
+}
+function drawClaim() {
+  if (!me) return;
+  const s = Math.ceil((claimAt - Date.now()) / 1000), b = $('claim');
+  b.disabled = s > 0;
+  b.textContent = s > 0 ? `补给 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `领补给 +${cat.claimCoins}`;
+}
+function drawOpen() {
+  const c = cat.cases.find(c => c.id === box), coins = me ? me.coins : 0;
+  for (const b of $('shelf').children) { b.setAttribute('aria-pressed', b.dataset.id === box); b.disabled = busy }
+  for (const n of [1, 5]) { const b = $('open' + n); b.textContent = `开 ${n} 箱，${fmt(c.price * n)}`; b.disabled = busy || coins < c.price * n }
+  $('mute').textContent = mute ? '声音：关' : '声音：开';
+  const p = $('pity'), left = cat.pity - (me?.pity[box] || 0);
+  if (coins < c.price && !busy) p.textContent = '金币不够了。卖掉背包里的物品，或者等下一次补给。';
+  else p.replaceChildren('最多再开 ', el('b', 'n', left), ' 箱，必出传说或神话');
+}
+function drawCase() {
+  const c = cat.cases.find(c => c.id === box);
+  $('oddsT').textContent = `${c.name}里有什么`;
+  $('oddsP').textContent = `每件另有 ${cat.shinyOdds}% 概率带闪光，价值 ${cat.shinyMult} 倍`;
+  $('odds').replaceChildren(...cat.items.filter(i => i.case === box).reverse().map(d => tag(d, `${+d.odds.toFixed(2)}%，约 ${fmt(d.value)}`)));
+  $('won').replaceChildren(); buildReels(box);
+}
+const LOCK = on => `<svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.500" y="9" width="13" height="8.500" rx="1.500" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"/><path d="${on ? 'M6.500 9V6.500a3.500 3.500 0 0 1 7 0V9' : 'M6.500 9V5.500a3.500 3.500 0 0 1 6.800-1.200'}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+function drawBag() {
+  $('bagT').textContent = `背包 ${me.items.length}/${cat.bagMax}`;
+  $('chips').replaceChildren(...[{ name: '全部' }, ...cat.rarities].map((r, k) => {
+    const b = el('button', '', r.name); b.setAttribute('aria-pressed', filter === k - 1);
+    b.onclick = () => { filter = k - 1; chosen.clear(); drawBag() }; return b;
+  }));
+  const list = shown();
+  $('pickAll').disabled = !list.some(free);
+  if (!list.length) {
+    const n = el('div', 'none'), b = el('button', 'btn', '去开箱'); n.append(el('p', '', me.items.length ? '这个稀有度还没有物品。' : '背包是空的，先去开一箱吧。'), b);
+    b.onclick = () => go('open'); $('bag').replaceChildren(n);
+  } else {
+    const g = el('div', 'grid');
+    for (const i of list) {
+      const d = items[i.d], cell = el('div', 'cell'), t = tag(d, `${Battle.worn(i.id) ? '已装备' : wear(i.q)}，${fmt(i.v)}`, i.s, 'button'), l = el('button', 'lock');
+      t.classList.add('pick'); t.classList.toggle('on', chosen.has(i.id)); t.setAttribute('aria-pressed', chosen.has(i.id));
+      t.onclick = () => {
+        if (i.l) return toast('这件已锁定，先解锁才能选');
+        if (Battle.worn(i.id)) return toast('这件正在装备，先到对战页卸下');
+        chosen.has(i.id) ? chosen.delete(i.id) : chosen.add(i.id);
+        t.classList.toggle('on', chosen.has(i.id)); t.setAttribute('aria-pressed', chosen.has(i.id)); drawTray();
+      };
+      l.innerHTML = LOCK(i.l); l.setAttribute('aria-pressed', i.l); l.setAttribute('aria-label', `锁定${d.name}`); l.title = i.l ? '解锁' : '锁定，防止误卖';
+      l.onclick = async () => { try { const r = await api('lock', { id: i.id, on: !i.l }); chosen.delete(i.id); setMe(r.me) } catch (e) { fail(e) } };
+      cell.append(t, l); g.append(cell);
+    }
+    $('bag').replaceChildren(g);
+  }
+  drawTray();
+}
+function drawTray() {
+  const list = picked(), sum = list.reduce((s, i) => s + i.v, 0), ranks = [...new Set(list.map(i => items[i.d].rarity))];
+  const r = ranks.length === 1 ? cat.rarities[ranks[0]] : null, up = r && cat.rarities[ranks[0] + 1];
+  $('tray').hidden = !me.items.length;
+  $('clear').hidden = !list.length;
+  $('sell').disabled = !list.length; $('sell').textContent = list.length ? `卖掉 +${fmt(sum)}` : '卖掉';
+  $('craft').disabled = !(r && r.craft === list.length); $('craft').textContent = up ? `合成${up.name}` : '合成';
+  $('trayP').textContent = !list.length ? '点物品来选择。3 件同稀有度可以合成高一级，传说要 5 件。'
+    : ranks.length > 1 ? `选了 ${list.length} 件。合成需要同一个稀有度。`
+    : !r.craft ? `选了 ${list.length} 件。神话已经是最高级。`
+    : `选了 ${list.length} 件${r.name}，合成需要 ${r.craft} 件。`;
+}
+function drawBook() {
+  const root = $('t-book'), got = Object.keys(me.found).length;
+  const h = el('div', 'head'); h.append(el('h2', '', `图鉴 ${got}/${cat.items.length}`), el('p', '', `你一共开了 ${fmt(me.opened)} 箱`));
+  root.replaceChildren(h, ...cat.cases.map(c => {
+    const s = el('div', 'book'), g = el('div', 'grid'), hh = el('div', 'head'), its = cat.items.filter(i => i.case === c.id);
+    hh.append(el('h2', '', c.name), el('p', '', `${its.filter(i => me.found[i.id]).length}/${its.length}`));
+    for (const d of its) { const n = me.found[d.id], t = tag(d, n ? `得到过 ${n} 件` : '还没得到'); if (!n) t.classList.add('miss'); g.append(t) }
+    s.append(hh, g); return s;
+  }));
+}
+function go(t) {
+  tab = t;
+  for (const k of ['open', 'war', 'bag', 'book']) $('t-' + k).hidden = k !== t;
+  for (const b of document.querySelectorAll('nav button')) b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  if (me) draw();
+}
+
+/* ---------- 动态和排行 ---------- */
+async function world() {
+  if (document.hidden) return;
+  try {
+    const w = await api('world');
+    $('online').textContent = `${w.online} 人在线`; Battle.crowd(w.rooms);
+    $('feed').replaceChildren(...(w.feed.length ? w.feed.slice(0, 12).map(f => {
+      const d = items[f.d], li = el('li', '', `${f.who} ${f.verb}`); li.append(el('b', 'f' + d.rarity, ` ${f.s ? '闪光' : ''}${d.name}`)); return li;
+    }) : [el('li', '', '还没有人开出好东西。')]));
+    $('ranks').replaceChildren(...(w.ranks.length ? w.ranks.map((r, i) => {
+      const li = el('li', me && r.name === me.name ? 'me' : ''); li.append(el('span', 'n', i + 1), el('b', '', r.name), el('span', 'n', fmt(r.worth))); return li;
+    }) : [el('li', '', '还没有人登记。')]));
+  } catch {}
+}
+
+/* ---------- 登录 ---------- */
+function fail(e) {
+  if (e.status === 401) { me = null; if (!$('login').open) $('login').showModal(); $('loginE').textContent = token ? '找不到这份存档，请重新登记或填存档码。' : '' }
+  else toast(e.message);
+}
+function enter(t, m) { token = t; store.set('token', t); $('login').close(); $('loginE').textContent = ''; setMe(m); world() }
+$('login').addEventListener('cancel', e => e.preventDefault());
+$('loginF').onsubmit = async e => { e.preventDefault(); try { const r = await api('register', { name: $('name').value }); enter(r.token, r.me) } catch (x) { $('loginE').textContent = x.message } };
+$('codeF').onsubmit = async e => {
+  e.preventDefault(); const old = token; token = $('code').value.trim();
+  if (!/^[0-9a-f]{32}$/.test(token)) { token = old; $('loginE').textContent = '存档码是 32 位的数字和小写字母'; return }
+  try { const r = await api('me'); enter(token, r.me) } catch (x) { token = old; $('loginE').textContent = x.status === 401 ? '没有这份存档，检查一下存档码' : x.message }
+};
+$('who').onclick = () => { $('acctT').textContent = me.name; $('acctP').textContent = `开过 ${fmt(me.opened)} 箱，背包里有 ${me.items.length} 件。`; $('codeV').hidden = true; $('codeB').hidden = false; $('acct').showModal() };
+$('codeB').onclick = () => { $('codeV').textContent = token; $('codeV').hidden = false; $('codeB').hidden = true };
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+
+$('claim').onclick = async () => { $('claim').disabled = true; try { const r = await api('claim', {}); setMe(r.me); beep(660, .12, .06, 'triangle'); toast(`领到 ${cat.claimCoins} 金币`) } catch (e) { fail(e); drawClaim() } };
+$('open1').onclick = () => skip ? skip() : open(1);
+$('open5').onclick = () => open(5);
+$('mute').onclick = () => { mute = !mute; store.set('mute', mute ? '1' : '0'); $('mute').textContent = mute ? '声音：关' : '声音：开' };
+$('pickAll').onclick = () => { for (const i of shown()) if (free(i)) chosen.add(i.id); drawBag() };
+$('clear').onclick = () => { chosen.clear(); drawBag() };
+$('sell').onclick = sellPicked; $('craft').onclick = craftPicked;
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => go(b.dataset.tab);
+
+(async function boot() {
+  try { cat = await api('catalog') } catch (e) { toast(e.message); setTimeout(boot, 3000); return }
+  for (const i of cat.items) items[i.id] = i;
+  if (!cat.cases.some(c => c.id === box)) box = cat.cases[0].id;
+  $('shelf').replaceChildren(...cat.cases.map(c => {
+    const b = el('button', 'crate'); b.dataset.id = c.id; b.innerHTML = crateArt(c); b.prepend(el('span', 'n', fmt(c.price))); b.prepend(el('b', '', c.name));
+    b.onclick = () => { if (busy || box === c.id) return; box = c.id; store.set('box', box); drawCase(); drawOpen() }; return b;
+  }));
+  const b = cat.battle; $('warP').textContent = `每局 ${b.round / 60} 分钟，击败机器人得 ${b.killBot} 金币，击败玩家得 ${b.killHuman}，抢到空投得 ${b.crate}，前三名另有 ${b.prizes.join('、')}。`;
+  Battle.init(); go('open'); drawCase(); drawOpen();
+  try { setMe((await api('me')).me) } catch (e) { fail(e) }
+  world(); setInterval(world, 4000); setInterval(drawClaim, 500);
+})();
+</script>
+</body>
+</html>
