@@ -479,7 +479,7 @@ function collide(L,o,r){let hit=false;
 
 /* ===================== 3. 声音（全部实时合成） ===================== */
 const A={ctx:null,vol:store.get('vol',.8),tension:0,hbNext:0,next:0,mb:0,
-  start(){return; if(this.ctx){this.ctx.resume();return}
+  start(){if(this.ctx){this.ctx.resume();return}
     const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.ctx=new C();
     const m=this.master=c.createGain();m.gain.value=this.vol;const cp=c.createDynamicsCompressor();m.connect(cp).connect(c.destination);
     const nb=this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
