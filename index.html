@@ -27,7 +27,7 @@ h3{margin:0 0 10px;font-size:18px;line-height:1.3;font-weight:700;color:var(--go
 .menu{display:grid;max-width:400px}
 .menu button{all:unset;box-sizing:border-box;cursor:pointer;min-height:54px;padding:10px 14px 10px 0;font-size:20px;font-weight:700;display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#7a170ecc,#7a170e00) no-repeat 0 0/0 100%;transition:padding .16s,background-size .2s}
 .menu button small{font-size:14px;font-weight:400;color:var(--dim)}
-.menu button.main{font-size:27px;padding-bottom:12px}
+.menu button.main{word-break:keep-all;font-size:27px;padding-bottom:12px}
 .menu button:hover,.menu button:focus-visible{padding-left:16px;background-size:100% 100%;color:#fff3e2}
 .menu button:hover small,.menu button:focus-visible small{color:var(--bone)}
 :focus-visible{outline:2px solid var(--hot);outline-offset:3px}
@@ -235,6 +235,7 @@ td.n,th.n{text-align:right}
     <button id="bGo" class="main">开始游戏 <small></small></button>
     <button id="bBot" aria-pressed="true">人机队友：开启 <small>单人时跟随并协助战斗</small></button>
     <button id="bNew">从第一关重新开始</button>
+    <button id="bSave">存档 <small>保存或读取进度</small></button>
     <button id="bNet">和别人联机 <small>合作或对抗，最多 6 人</small></button>
     <button id="bRel">诡物图鉴 <small></small></button>
     <button id="bWorkshop">强化与换装 <small></small></button>
@@ -273,6 +274,8 @@ td.n,th.n{text-align:right}
 
 <section id="operators" class="page mid" hidden><div class="sheet"><h2>选择干员</h2><p class="hint">已收录当前 18 名干员。点选后会保存；各项数值为本游戏中的适配值，专属技能按本游戏玩法调整。</p><div class="opgrid" id="opGrid"></div><button class="btn ghost" data-back>返回</button></div></section>
 
+<section id="saves" class="page mid" hidden><div class="sheet"><h2>存档</h2><p class="hint" id="svNow"></p><p class="err" id="svMsg" role="status"></p><div id="svList"></div><p class="hint">存档保存在这个浏览器里。换设备、换网址或清除浏览器数据后就看不到了。联机的进度不存档。</p><p class="foot"><button class="btn ghost" data-back>返回</button></p></div></section>
+
 <section id="setting" class="page mid" hidden><div class="sheet"><h2>设置与操作</h2>
   <div class="split">
     <div>
@@ -290,7 +293,7 @@ td.n,th.n{text-align:right}
   </div>
   <p class="foot"><button class="btn ghost" data-back>返回</button></p></div></section>
 
-<section id="pause" class="page mid" hidden><div class="sheet" style="width:min(420px,100%)"><h2>暂停</h2><p class="hint" id="pHint"></p><p class="hint" id="pUps"></p><div class="menu"><button id="bResume" class="main">继续</button><button id="bPSet">设置与操作</button><button id="bQuit">离开这一局</button></div></div></section>
+<section id="pause" class="page mid" hidden><div class="sheet" style="width:min(420px,100%)"><h2>暂停</h2><p class="hint" id="pHint"></p><p class="hint" id="pUps"></p><div class="menu"><button id="bResume" class="main">继续</button><button id="bPSave">存档 <small>保存或读取进度</small></button><button id="bPSet">设置与操作</button><button id="bQuit">离开这一局 <small></small></button></div></div></section>
 
 <section id="result" class="page mid" hidden><div class="sheet"><h2 id="rTitle"></h2><p class="lead" id="rText" style="margin:4px 0 10px"></p><div id="rTable"></div><div id="rCards"></div><p class="row"><button class="btn" id="bNext"></button><button class="btn ghost" id="bHome">回主菜单</button><span class="hint" id="rWait"></span></p></div></section>
 <script>addEventListener('error',e=>{const l=document.getElementById('loading');if(l&&!l.hidden)l.textContent='没能加载 3D 引擎：'+(e.message||'请检查网络后刷新')},true)</script>
@@ -979,7 +982,7 @@ function dressMe(){const color=!G.multi?(meta.skin?PCOL[meta.skin]:activeOperato
 function startLevel(){
   G.menu=false;G.ph=1;G.t=ROUND;G.pz={done:[],ok:false,prog:0};G.doors.clear();G.opened.clear();G.drops=[];G.firstDrop=false;G.firstExit=false;G.paused=false;G.over=false;G.nextId=100;freeze=0;slowmo=0;fields.clear();
   for(const id of[...enemies.keys()])removeEnemy(id);clearFx();
-  L=genLevel(G.seed,G.ch,G.lv);buildWorld(L);L.chests.forEach(addChest);W.seen=new Uint8Array(L.n*L.n);W.gaps=mapGaps(L);bigMap(false);
+  L=genLevel(G.seed,G.ch,G.lv);L.sig=levelSig(L);autoT=2;buildWorld(L);L.chests.forEach(addChest);W.seen=new Uint8Array(L.n*L.n);W.gaps=mapGaps(L);bigMap(false);
   const st=L.start,k=(fixCol(),G.multi?net.col:0),dir=st.z?1:-1;
   Object.assign(me,{x:st.cx+(k%3-1)*(G.multi?1.3:0),z:st.cz-dir*(2+(k>2?1:0)),y:0,vy:0,alive:true,exited:false,atk:null,dodge:0,ifr:1.5,opCd:0,opTacCd:0,opShield:0,opShieldT:0,slam:false,block:false,sp:0,stagger:0,taunt:0,tauntCd:0,streak:0,buff:{dmg:0,spd:0,eye:0},kills:0,secrets:0,tauntAll:0,a:0,kx:0,kz:0,perf:0,combo:0,comboT:0});hitT=0;near=null;
   me.yaw=cam.yaw=dir>0?0:Math.PI;cam.pitch=.16;refreshMax();me.hp=me.mhp;me.st=100;
@@ -993,9 +996,56 @@ function startLevel(){
 function refreshMax(){const u=me.up;me.mhp=Math.max(40,activeOperator().hp+u.hp-20*u.hunger+(me.w===3?40:0));me.hp=Math.min(me.hp,me.mhp)}
 function endRound(win){if(G.over)return;G.over=true;G.ph=win?2:3;tutorialSeen=true;store.set('tut',true);tut.on=false;$('guide').hidden=true;
   freeMouse();A.play(win?'win':'dead');G.mode='result';
-  if(win&&(me.exited||!G.multi)){run={ch:G.lv===LEVELS?G.ch+1:G.ch,lv:G.lv===LEVELS?1:G.lv+1,up:me.up,w:me.w,score:me.score}}
+  if(!G.multi)store.set('mid',null);
+  if(win&&!G.multi){run={ch:G.lv===LEVELS?G.ch+1:G.ch,lv:G.lv===LEVELS?1:G.lv+1,up:me.up,w:me.w,score:me.score,doll:me.doll,metaApplied:true}}
   if(!G.multi&&win){const b=store.get('best',{});store.set('best',{score:Math.max(b.score||0,me.score),ch:Math.max(b.ch||1,run.ch)});store.set('run',run)}
   setTimeout(()=>showResult(win),win?700:1500)}
+/* ---- 存档：run 是这一关开头的进度，mid 是关卡中途的现场 ---- */
+let autoT=0;
+function levelSig(L){let h=7;const add=v=>h=(Math.imul(h,31)+Math.round(v*10))|0;L.g.forEach(add);add(L.exit.x);add(L.exit.z);for(const p of[...L.pz,...L.chests,...L.enemies]){add(p.x);add(p.z)}return h}
+const live=()=>G.mode==='play'&&!G.multi&&!G.over&&me.alive&&!me.exited&&!!run&&!!L;
+function takeMid(){const m={ts:Date.now(),ch:G.ch,lv:G.lv,seed:G.seed,sig:L.sig,t:r2(G.t),pz:[G.pz.done,G.pz.ok],doors:[...G.doors],opened:[...G.opened],drops:G.drops,next:G.nextId,fd:G.firstDrop,fz:Math.max(0,r2(freeze)),
+    relics:W.relics.map(r=>r.taken?1:0),seen:[...W.seen].join(''),cam:[r2(cam.yaw),r2(cam.pitch)],bot:[r2(bot.x),r2(bot.z)],me:{buff:{...me.buff}},
+    en:[...enemies.values()].filter(e=>e.hp>0).map(e=>[e.id,e.t,r2(e.x),r2(e.z),r2(e.r),r2(e.hp),r2(e.mhp),e.s?1:0,e.phase])};
+  for(const k of['x','z','yaw','hp','st','w','score','kills','secrets','tauntAll','taunt','tauntCd','cd','opCd','opTacCd','opShield','opShieldT'])m.me[k]=r2(me[k]);m.me.doll=me.doll;
+  if(tut.on){m.tut={};for(const k of['step','stepT','moved','turned','jump','slam','dodge','weapon','kill','chest'])m.tut[k]=tut[k]}
+  return m}
+function saveMid(){if(!live())return;autoT=5;store.set('run',run);store.set('mid',takeMid())}
+const midOf=()=>{const m=store.get('mid',null);return m&&run&&m.ch===run.ch&&m.lv===run.lv?m:null};
+// 按同一个种子重建迷宫，再把现场摆回去。地图对不上（游戏更新过）就返回 false，从这一关开头打
+function resumeMid(m){try{
+  G.rd++;G.ch=m.ch;G.lv=m.lv;G.seed=m.seed;startLevel();if(L.sig!==m.sig)return false;
+  for(const id of[...enemies.keys()])removeEnemy(id);
+  for(const k of m.doors){openDoor(k,true);W.doors[k].t=1}for(const c of m.drops){addChest(c);G.drops.push(c)}
+  for(const id of m.opened){const c=W.chests.get(id);if(c)c.open=true;G.opened.add(id)}W.relics.forEach((r,i)=>r.taken=!!m.relics[i]);
+  Object.assign(G,{t:m.t,nextId:m.next,firstDrop:m.fd});G.pz.done=[...m.pz[0]];G.pz.ok=m.pz[1];freeze=m.fz;for(let i=0;i<W.seen.length;i++)W.seen[i]=+m.seen[i]||0;
+  for(const[id,t,x,z,r,hp,mhp,s,ph]of m.en)Object.assign(spawn({id,t,x,z}),{r,hp,mhp,s,phase:ph,cd:1.2});
+  Object.assign(me,m.me,{buff:{...m.me.buff},ifr:2});refreshMax();me.hp=clamp(m.me.hp,1,me.mhp);collide(L,me,.45);hero.setW(me.w);[cam.yaw,cam.pitch]=m.cam;
+  Object.assign(bot,{x:m.bot[0],z:m.bot[1],field:null});
+  if(m.tut)Object.assign(tut,m.tut,{on:true});else tut.on=false;tut.draw();
+  banner(`继续第 ${G.lv} 关`,goalText()[0]);saveMid();return true}catch(e){console.warn('存档读取失败',e);return false}}
+function playRun(){if(!run)newRun();else if(!run.metaApplied){addMeta(run.up);store.set('run',run)}
+  me.up={...blankUp(),...run.up};me.w=run.w||0;me.score=run.score||0;me.doll=!!run.doll;const m=midOf();if(!m||!resumeMid(m)){me.w=run.w||0;me.score=run.score||0;me.doll=!!run.doll;hostStart(run.ch,run.lv)}}
+// 手动存档位
+const slotsOf=()=>{const s=store.get('slots',null);return[0,1,2].map(i=>Array.isArray(s)&&s[i]?.run?.up?s[i]:null)};
+function snapNow(){const mid=live()?takeMid():midOf();if(!run||!(mid||run.lv>1||run.ch>1))return null;if(!run.metaApplied){addMeta(run.up);store.set('run',run)}return{ts:mid?.ts||0,run,mid,meta:{...meta.levels}}}
+function putSlot(i,v){const s=slotsOf();s[i]=v;store.set('slots',s);const b=slotsOf()[i];return v?b?.ts===v.ts:!b}
+function loadSlot(i){const s=slotsOf()[i];if(!s)return;run=s.run;run.up={...blankUp(),...run.up};
+  // 存档之后又买过的永久强化，补到这份进度上
+  for(const m of META_UPS)run.up[m.k]+=((meta.levels[m.k]||0)-(s.meta?.[m.k]||0))*m.v;
+  store.set('run',run);store.set('mid',s.mid||null);A.start();playRun()}
+const saveText=s=>{const m=s.mid,d=[`${chapName(s.run.ch)}　第 ${s.run.lv} 关`,m?`剩 ${fmt(m.t)}`:'这一关开头'];if(m)d.push(`生命 ${Math.ceil(m.me.hp)}`);d.push(WEAPONS[(m?m.me:s.run).w||0].n,`${(m?m.me:s.run).score||0} 分`);return d.join('　')};
+const saveTime=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+function sureBtn(label,cls,need,fn){const b=document.createElement('button');b.className=cls;b.textContent=label;let on=false;b.onclick=()=>{if(need&&!on){on=true;b.textContent='再点一次确认';setTimeout(()=>{on=false;b.textContent=label},3000);return}fn()};return b}
+function drawSaves(msg=''){const now=snapNow(),S=slotsOf();$('svMsg').textContent=msg;
+  $('svNow').textContent=now?`当前进度：${saveText(now)}。每 5 秒自动保存一次，暂停、离开或关掉网页时也会保存。`:'现在还没有进度。开始游戏后会自动保存，也可以存到下面的位置。';
+  $('svList').replaceChildren(...S.map((s,i)=>{const d=document.createElement('div');d.className='box';d.style.marginBottom='12px';const h=document.createElement('h3');h.textContent=`存档 ${i+1}`;const p=document.createElement('p');p.className='hint';p.textContent=s?`${saveText(s)}　（${saveTime(s.ts)}）`:'空';const r=document.createElement('div');r.className='row';
+    if(s)r.append(sureBtn('读取','btn',!!now,()=>loadSlot(i)));
+    if(now)r.append(sureBtn(s?'覆盖':'保存到这里',s?'btn ghost':'btn',!!s,()=>{const ok=putSlot(i,{...snapNow(),ts:Date.now()});drawSaves(ok?`已保存到存档 ${i+1}`:'没能保存：浏览器不允许这个网页存数据，或者空间满了')}));
+    if(s)r.append(sureBtn('删除','btn ghost',true,()=>{putSlot(i,null);drawSaves(`存档 ${i+1} 已删除`)}));
+    d.append(h,p,r);return d}))}
+addEventListener('pagehide',()=>saveMid());
+
 function hostTick(dt){
   if(!(tut.hold&&!G.multi))G.t-=dt;
   const ps=[{al:me.alive,ex:me.exited},...[...net.peers.values()].filter(p=>p.st.rd===G.rd).map(p=>({al:!!p.st.al,ex:!!p.st.ex}))];
@@ -1094,7 +1144,7 @@ function hurt(d,x,z,src,eid,pid){if(!me.alive||me.exited||G.over)return;
   d=Math.round(d*(1+.25*me.up.glass)*(1-me.opShield)*(1-armorInfo().r));me.hp-=d;me.lastHit=src;hitT=1;hitX=x;hitZ=z;me.stagger=.22;me.ifr=.45;me.atk=null;hurtFx=1;cam.shake=.3;A.play('hurt');burst(me.x,1.2,me.z,14,'#b3170f',3.5,3,.6);number(me.x,2,me.z,d,false,true);
   const l=hyp(me.x-x,me.z-z)||1;me.kx=(me.x-x)/l*6;me.kz=(me.z-z)/l*6;
   if(me.hp<=0){if(me.doll){me.doll=false;me.hp=me.mhp*.4;me.ifr=1.6;banner('人偶替你死了');A.play('sting');return}me.killer=pid;die()}}
-function die(){if(!me.alive)return;me.hp=0;me.alive=false;me.dt=0;me.taunt=0;ev('died',me.lastHit||'黑暗',me.killer||0);me.killer=null;A.play('dead');if(G.multi)banner('你死了','正在看着别人')}
+function die(){if(!me.alive)return;me.hp=0;me.alive=false;if(!G.multi)store.set('mid',null);me.dt=0;me.taunt=0;ev('died',me.lastHit||'黑暗',me.killer||0);me.killer=null;A.play('dead');if(G.multi)banner('你死了','正在看着别人')}
 function interact(){const t=near;if(!t)return;
   if(t.k==='w'){me.w=t.v;const f=me.hp/me.mhp;refreshMax();me.hp=me.mhp*f;hero.setW(me.w);A.play('pick');banner(WEAPONS[me.w].n,WEAPONS[me.w].d);tut.weapon=true;me.block=false}
   if(t.k==='door')ev('door',t.v);if(t.k==='chest')openChest(t.v);if(t.k==='pz')ev('puz',t.v);
@@ -1224,7 +1274,7 @@ const myPillar=mkPillar('#ff4a2e');
 const _p=new THREE.Vector3();
 function place(el,x,y,z){_p.set(x,y,z).project(camera);if(_p.z>1||Math.abs(_p.x)>1.1||Math.abs(_p.y)>1.1){el.style.display='none';return}el.style.display='';el.style.transform=`translate(${((_p.x+1)/2*innerWidth).toFixed(1)}px,${((1-_p.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-50%)`}
 /* ===================== 12. 界面 ===================== */
-const PAGES=['menu','lobby','relic','workshop','mods','operators','setting','pause','result'];
+const PAGES=['menu','saves','lobby','relic','workshop','mods','operators','setting','pause','result'];
 const show=id=>PAGES.forEach(p=>$(p).hidden=p!==id);
 const fmt=t=>{t=Math.max(0,Math.ceil(t));return`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
 const setT=(el,v)=>{if(el._v!==v){el._v=v;el.textContent=v}};
@@ -1322,13 +1372,13 @@ function showResult(win){if(G.mode!=='result')return;show('result');$('hud').hid
   if(mine){const h=document.createElement('p');h.className='hint';h.textContent='选一样带走，它会一直跟着你。';const g=document.createElement('div');g.className='cards';
     const p=[...UPS].sort(()=>Math.random()-.5).slice(0,3);p.forEach((u,i)=>{const b=document.createElement('button');b.className='card'+(u.c?' curse':'');b.innerHTML=`<kbd>${i+1}</kbd><b>${u.n}</b><span>${u.t}</span>`;b.onclick=()=>pick(u,g,b);g.append(b)});cs.append(h,g)}
   const nx=$('bNext');nx.hidden=mine||!G.host;nx.textContent=win?(last?'进入下一章':'下一关'):'重试这一关';$('rWait').textContent=G.host?'':'等房主开始下一局';$('bHome').textContent=G.multi?'离开房间':'回主菜单'}
-function pick(u,g,b){if(picked)return;picked=true;A.play('pick');me.up[u.k]+=u.v;run.up=me.up;if(!G.multi){store.set('run',run);advance(true);return}for(const c of g.children)if(c!==b)c.style.opacity=.25;$('bNext').hidden=!G.host}
+function pick(u,g,b){if(picked)return;picked=true;A.play('pick');me.up[u.k]+=u.v;if(!G.multi){run.up=me.up;store.set('run',run);advance(true);return}for(const c of g.children)if(c!==b)c.style.opacity=.25;$('bNext').hidden=!G.host}
 function advance(win){if(!G.host)return;if(!G.multi){me.up={...blankUp(),...run.up};me.score=run.score;me.w=run.w;hostStart(run.ch,run.lv);return}
   const w=G.ph===2;hostStart(w&&G.lv===LEVELS?G.ch+1:G.ch,w?(G.lv===LEVELS?1:G.lv+1):G.lv)}
-function goHome(){freeMouse();if(!G.multi&&G.mode==='play'&&run){me.score=run.score}leaveNet();G.mode='menu';G.over=true;tut.on=false;menuScene();drawMenu();show('menu');$('hud').hidden=true;$('touch').hidden=true}
+function goHome(){saveMid();freeMouse();if(!G.multi&&G.mode==='play'&&run){me.score=run.score}leaveNet();G.mode='menu';G.over=true;tut.on=false;menuScene();drawMenu();show('menu');$('hud').hidden=true;$('touch').hidden=true}
 function menuScene(){G.menu=true;for(const id of[...enemies.keys()])removeEnemy(id);clearFx();fields.clear();L=genLevel((Math.random()*1e9)|0,1,6);buildWorld(L);W.seen=new Uint8Array(L.n*L.n);if(hero)hero.g.visible=false;near=null;
   let best=null,bs=-1;for(const s of W.statues){let q=0;for(let d=2;d<5;d+=.5)if(losClear(L,s.x,s.z,s.x+Math.sin(s.ry)*d,s.z+Math.cos(s.ry)*d))q++;const fl=W.flames.reduce((m,f)=>Math.min(m,hyp(f.x-s.x,f.z-s.z)),9);q-=fl*.4;if(q>bs){bs=q;best=s}}W.menuS=best||{x:L.start.cx,z:L.start.cz,ry:0}}
-function drawMenu(){const s=$('bGo').querySelector('small');s.textContent=run&&(run.lv>1||run.ch>1)?`继续 ${chapName(run.ch)}　第 ${run.lv} 关`:tutorialSeen?'第一章　第 1 关':'第一局有新手指引';$('bNew').hidden=!(run&&(run.lv>1||run.ch>1));$('bRel').querySelector('small').textContent=`${relicGot.size}/${RELICS.length}`;$('bWorkshop').querySelector('small').textContent=`${Math.max(0,relicGot.size-meta.spent)} 碎片 · ${armorInfo().n}`;$('bOps').querySelector('small').textContent=activeOperator().n;$('bMods').querySelector('small').textContent=modState.activeName;$('bBot').setAttribute('aria-pressed',String(botEnabled));$('bBot').firstChild.textContent=`人机队友：${botEnabled?'开启':'关闭'} `;const b=store.get('best',{});$('best').hidden=!b.score;$('best').textContent=b.score?`最高 ${b.score} 分，到过${chapName(b.ch||1)}`:''}
+function drawMenu(){const s=$('bGo').querySelector('small');const m=midOf(),go=run&&(m||run.lv>1||run.ch>1);$('bGo').firstChild.textContent=go?'继续游戏 ':'开始游戏 ';s.textContent=go?`${chapName(run.ch)}　第 ${run.lv} 关${m?`　剩 ${fmt(m.t)}`:''}`:tutorialSeen?'第一章　第 1 关':'第一局有新手指引';$('bNew').hidden=!go;$('bRel').querySelector('small').textContent=`${relicGot.size}/${RELICS.length}`;$('bWorkshop').querySelector('small').textContent=`${Math.max(0,relicGot.size-meta.spent)} 碎片 · ${armorInfo().n}`;$('bOps').querySelector('small').textContent=activeOperator().n;$('bMods').querySelector('small').textContent=modState.activeName;$('bBot').setAttribute('aria-pressed',String(botEnabled));$('bBot').firstChild.textContent=`人机队友：${botEnabled?'开启':'关闭'} `;const b=store.get('best',{});$('best').hidden=!b.score;$('best').textContent=b.score?`最高 ${b.score} 分，到过${chapName(b.ch||1)}`:''}
 function drawOperators(){const grid=$('opGrid');grid.replaceChildren();for(const role of['突击','支援','工程','侦察']){const heading=document.createElement('h3');heading.style.gridColumn='1/-1';heading.textContent=role;grid.append(heading);for(const o of OPERATORS.filter(x=>x.role===role)){const b=document.createElement('button');b.className='opcard';b.setAttribute('aria-pressed',String(operatorId===o.id));const name=document.createElement('b');name.textContent=displayOperator(o);name.style.color=o.color;const real=document.createElement('small');real.textContent=language==='zh'?`代号：${displayOperator(o)}`:o.real;const stats=document.createElement('span');stats.textContent=`生命 ${o.hp}　移速 ${Math.round(o.spd*100)}%　伤害 ${Math.round(o.dmg*100)}%　冷却 ${Math.round(o.cd*100)}%`;const skill1=document.createElement('span');skill1.textContent=`主动：${o.a} — ${o.ad}`;const skill2=document.createElement('span');skill2.textContent=`战术：${o.b} — ${o.bd}`;const trait=document.createElement('span');trait.textContent=`被动：${o.trait} — ${o.td}`;const cls=document.createElement('span');cls.className='opclass';cls.textContent=o.role;b.append(name,real,stats,skill1,skill2,trait,cls);b.onclick=()=>{operatorId=o.id;store.set('operator',operatorId);drawOperators();drawMenu()};grid.append(b)}}}
 function drawWorkshop(){const points=Math.max(0,relicGot.size-meta.spent);$('workPoints').textContent=points;const grid=$('workGrid');grid.replaceChildren();for(const u of META_UPS){const level=meta.levels[u.k]||0,cost=level+1,d=document.createElement('div');d.className='workcard';const title=document.createElement('b');title.textContent=`${u.n}　Lv.${level}`;const desc=document.createElement('p');desc.textContent=`${u.d}　下一阶需要 ${cost} 个碎片。`;const btn=document.createElement('button');btn.className='btn';btn.textContent=points>=cost&&level<5?'强化':'碎片不足或已满';btn.disabled=points<cost||level>=5;btn.onclick=()=>{if(points<cost||level>=5)return;meta.spent+=cost;meta.levels[u.k]=level+1;saveMeta();if(run){if(!run.metaApplied)addMeta(run.up);run.up[u.k]=(run.up[u.k]||0)+u.v;store.set('run',run)}drawWorkshop();drawMenu()};d.append(title,desc,btn);grid.append(d)}
   const armorList=$('armorList');armorList.replaceChildren();for(const a of ARMORS){const b=document.createElement('button');b.className='skin';b.setAttribute('aria-pressed',String(meta.armor===a.id));const sw=document.createElement('i');sw.className='swatch';sw.style.background=a.id==='none'?'#5a5148':a.id==='leather'?'#94633c':a.id==='chain'?'#8e9a9b':'#c1b7a5';sw.style.color=sw.style.background;const label=document.createElement('span');label.textContent=`${a.n} · ${a.d}`;b.append(sw,label);b.onclick=()=>{meta.armor=a.id;saveMeta();hero?.setArmor(a.id);drawWorkshop();drawMenu()};armorList.append(b)}
@@ -1346,8 +1396,9 @@ function drawLobby(){if(G.mode!=='lobby'||!net.t)return;$('lbIn').hidden=true;$(
 async function doNet(code,create){const e=$('lbErr');store.set('nick',$('nick').value.trim().slice(0,10));if(!/^[A-Za-z0-9]{4,5}$/.test(code)){e.textContent='房间码是 5 位字母或数字';return}e.textContent='正在连接…';$('bMake').disabled=$('bJoin').disabled=true;
   try{await connect(code,create);me.up=blankUp();me.w=0;me.score=0;me.doll=false;e.textContent='';if(G.mode!=='play'&&G.mode!=='result')toLobby()}catch(x){e.textContent=x.message}finally{$('bMake').disabled=$('bJoin').disabled=false}}
 
-$('bGo').onclick=()=>{A.start();if(!run)newRun();else if(!run.metaApplied){addMeta(run.up);store.set('run',run)}me.up={...blankUp(),...run.up};me.w=run.w||0;me.score=run.score||0;hostStart(run.ch,run.lv)};
-$('bNew').onclick=()=>{A.start();newRun();store.set('run',null);hostStart(1,1)};
+$('bGo').onclick=()=>{A.start();playRun()};
+$('bNew').onclick=()=>{A.start();newRun();store.set('run',null);store.set('mid',null);hostStart(1,1)};
+$('bSave').onclick=$('bPSave').onclick=()=>{drawSaves();show('saves')};
 $('bNet').onclick=()=>{A.start();$('nick').value=store.get('nick','');toLobby()};
 $('bRel').onclick=()=>{const l=$('relicList');l.replaceChildren();RELICS.forEach(([n,t],i)=>{const d=document.createElement('div');const h=relicGot.has(i);d.className=h?'':'no';d.innerHTML=h?`<b>${n}</b><p>${t}</p>`:'<b aria-label="还没找到">？</b>';l.append(d)});$('relicN').textContent=`${relicGot.size}/${RELICS.length}`;$('relicBar').style.width=relicGot.size/RELICS.length*100+'%';show('relic')};
 $('bWorkshop').onclick=()=>{drawWorkshop();show('workshop')};
@@ -1366,7 +1417,7 @@ const drawLanguage=()=>{$('langZh').setAttribute('aria-pressed',language==='zh')
 const setLanguage=l=>{language=l;store.set('language',l);drawLanguage();drawMenu();if(!$('operators').hidden)drawOperators();if(!$('mods').hidden)drawModWorkshop();if(!$('hud').hidden)drawHud()};
 $('langZh').onclick=()=>setLanguage('zh');$('langEn').onclick=()=>setLanguage('en');drawLanguage();
 const setQ=q=>{quality=q;store.set('q',q);autoLow=probe.on=probe.done=false;fpsT=fpsN=0;resize();drawQ()};$('qHi').onclick=()=>setQ('hi');$('qLo').onclick=()=>setQ('lo');
-$('bTut').onclick=e=>{tutorialSeen=false;store.set('tut',false);newRun();store.set('run',null);e.target.textContent='下一局从第一关带指引开始'};
+$('bTut').onclick=e=>{tutorialSeen=false;store.set('tut',false);newRun();store.set('run',null);store.set('mid',null);e.target.textContent='下一局从第一关带指引开始'};
 $('bMake').onclick=()=>{const c='ABCDEFGHJKMNPQRSTUVWXYZ23456789';doNet([...Array(5)].map(()=>c[Math.floor(Math.random()*c.length)]).join(''),true)};
 $('bJoin').onclick=()=>doNet($('code').value.trim(),false);$('code').onkeydown=e=>{if(e.key==='Enter')$('bJoin').click()};
 $('bLeave').onclick=()=>goHome();$('bCopy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText(net.code.toUpperCase());b.textContent='已复制'}catch{b.textContent='请手动复制'}setTimeout(()=>b.textContent='复制',1500)};
@@ -1383,7 +1434,7 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('pointerlockerror',()=>{if(!everLocked){if(++lockFail>1)noLock=true;return}clearTimeout(lockT);if(lockTry++<2)lockT=setTimeout(()=>{if(G.mode==='play'&&!G.paused&&!locked)lockMouse(true)},1300)});
 // 切到后台：单人就暂停，声音也停
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!G.multi&&G.mode==='play'&&!G.paused)pause(true);if(!G.multi)A.ctx?.suspend()}else A.ctx?.resume()});
-function pause(on){if(G.mode!=='play')return;G.paused=on;if(on){freeMouse();$('pHint').textContent=G.multi?'联机时迷宫不会停下来。':'迷宫在等你。';drawUps();show('pause')}else{A.ctx?.resume();show(null);lockMouse()}}
+function pause(on){if(G.mode!=='play')return;G.paused=on;if(on){saveMid();freeMouse();$('pHint').textContent=G.multi?'联机时迷宫不会停下来。':'迷宫在等你。进度已自动保存。';$('bPSave').hidden=G.multi;$('bQuit').querySelector('small').textContent=G.multi?'':'下次可以接着打';drawUps();show('pause')}else{A.ctx?.resume();show(null);lockMouse()}}
 function drawUps(){const h=UPS.map(u=>[u,Math.round(me.up[u.k]/u.v)]).filter(a=>a[1]>0);$('pUps').textContent=h.length?'身上的强化：'+h.map(([u,n])=>u.n+(n>1?` ×${n}`:'')).join('、'):'';$('pUps').hidden=!h.length}
 const look=(dx,dy)=>{cam.yaw-=dx*.0024*sens;cam.pitch=clamp(cam.pitch+dy*.0019*sens,-.55,1.05);tut.turned+=Math.abs(dx)*.0024};
 addEventListener('mousemove',e=>{if(G.mode==='play'&&!G.paused&&!isTouch&&(locked||noLock||!document.pointerLockElement))look(clamp(e.movementX,-160,160),clamp(e.movementY,-160,160))});
@@ -1391,7 +1442,7 @@ canvas.addEventListener('mousedown',e=>{if(G.mode!=='play'||G.paused)return;if(!
 addEventListener('mouseup',e=>{if(e.button===0)downL=false;if(e.button===2)release('Alt')});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.code;
   if(G.mode==='result'&&/^Digit[123]$/.test(k)){document.querySelectorAll('.card')[+k[5]-1]?.click();return}
-  if(k==='Escape'){if(!$('setting').hidden||!$('relic').hidden){goBack();return}if(G.mode==='play'&&!locked)pause(!G.paused);return}
+  if(k==='Escape'){if(!$('setting').hidden||!$('relic').hidden||!$('saves').hidden){goBack();return}if(G.mode==='play'&&!locked)pause(!G.paused);return}
   if(G.mode!=='play'||G.paused)return;if(/^(Space|Arrow|Tab)/.test(k)||(e.ctrlKey||e.metaKey)&&/Key[SD]/.test(k))e.preventDefault();if(e.repeat)return;keys.add(k);press(k)});
 addEventListener('keyup',e=>{keys.delete(e.code);release(e.code)});addEventListener('blur',()=>{keys.clear();downL=false;me.block=false});
 let stick=null;
@@ -1410,7 +1461,7 @@ function step(dt){ // 只算逻辑，不画
   if(G.mode==='play'&&!(G.paused&&!G.multi)){let d=dt;if(hitstop>0){hitstop-=dt;d*=.12}else if(slowmo>0){slowmo-=dt;d*=.32}
     readInput(G.paused?0:dt);if(G.paused){input.x=input.z=0}
     for(let r=d;r>1e-5;r-=.034){const q=Math.min(r,.034);if(!me.exited)simMe(q);if(G.host)simEnemies(q);simBot(q);if(!G.host&&freeze>0)freeze-=q;simFx(q);if(G.host&&!G.over)hostTick(q);if(G.mode!=='play')break}
-    if(G.mode==='play'){findNear();tut.tick(dt)}}
+    if(G.mode==='play'){findNear();tut.tick(dt);if((autoT-=dt)<=0)saveMid()}}
   for(const p of net.peers.values()){const q=1-Math.exp(-13*dt);if(hyp(p.st.x-p.x,p.st.z-p.z)>6){p.x=p.st.x;p.z=p.st.z}p.x=lerp(p.x,p.st.x,q);p.y=lerp(p.y,p.st.y,q);p.z=lerp(p.z,p.st.z,q);p.r+=angDiff(p.st.r,p.r)*q}
   if(W?.verity){const t=performance.now()*.001,a=cam.yaw;W.verity.position.set(me.x-Math.sin(a)*2.7+Math.sin(t*.8)*.35,1.7+Math.sin(t*1.8)*.22,me.z-Math.cos(a)*2.7+Math.cos(t*.8)*.35);W.verity.lookAt(me.x,1.4,me.z)}
   if(!G.host)for(const e of enemies.values())if(e.tx!=null){const q=1-Math.exp(-12*dt),ox=e.x,oz=e.z;e.x=lerp(e.x,e.tx,q);e.z=lerp(e.z,e.tz,q);e.r+=angDiff(e.tr,e.r)*q;e.st+=dt;e.spd=lerp(e.spd,hyp(e.x-ox,e.z-oz)/Math.max(dt,.001),.3)}
@@ -1466,7 +1517,7 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=
 // 标签页切到后台时，联机的逻辑也要继续跑
 try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'],{type:'text/javascript'})));w.onmessage=()=>{const n=performance.now();if(net.t&&n-lastFrame>200){const dt=clamp((n-last)/1000,0,.15);last=n;try{step(dt)}catch(e){console.error(e)}}}}catch{}
 addEventListener('resize',resize);
-if(location.hash==='#debug')window.__g={G,me,cam,net,tut,W:()=>W,L:()=>L,enemies,keys,press,release,step,hostStart,genLevel,ev,A,ren,THREE,scene,camera,frame,visuals,moveCam,comp,input,probe,judgeFps,low:()=>autoLow,mouse:()=>({locked,noLock,everLocked,lockTry})};
+if(location.hash==='#debug')window.__g={run:()=>run,store,saveMid,bot,G,me,cam,net,tut,W:()=>W,L:()=>L,enemies,keys,press,release,step,hostStart,genLevel,ev,A,ren,THREE,scene,camera,frame,visuals,moveCam,comp,input,probe,judgeFps,low:()=>autoLow,mouse:()=>({locked,noLock,everLocked,lockTry})};
 resize();menuScene();drawMenu();$('loading').hidden=true;requestAnimationFrame(frame);
 </script>
 </body>
