@@ -201,6 +201,19 @@ td.n,th.n{text-align:right}
   #tSkip{top:14px;right:auto;left:calc(14px + min(300px,34vw) - 96px)}
   #stick{bottom:84px}#pads{bottom:16px}.touch #stat{width:min(260px,32vw);bottom:14px}
   .touch #feed{right:126px;top:66px}.touch #prompt{max-width:44vw}#banner{transform:scale(.7)}#boss{top:88px;width:36vw}}
+/* ---------- 语音与聊天 ---------- */
+#comm{position:fixed;left:20px;top:132px;z-index:12;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:13px;text-shadow:0 1px 2px #000}
+#comm[hidden],#chat[hidden]{display:none}
+#comm button{min-height:32px;padding:3px 10px;border:1px solid var(--edge);border-radius:3px;background:#0a0706b8;color:var(--bone);font-weight:700}
+#comm kbd{font-size:11px;padding:1px 5px;margin-left:6px}.touch #comm kbd{display:none}
+[data-comm=mic].on{border-color:#5fbf8a!important;background:#12351f!important;color:#c9f5d9!important}
+#talkers{color:#8fe3c0;font-weight:700}
+#chat{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;gap:8px;width:min(560px,94vw);padding:10px;background:#0d0907f5;border:1px solid var(--edge);border-radius:4px}
+#chat .field{flex:1;min-width:0}#chat .btn{padding:8px 14px}
+#lbLog{max-height:150px;overflow:auto;margin:8px 0;font-size:15px;overflow-wrap:anywhere}
+#who li.talk{border-color:#5fbf8a;box-shadow:0 0 0 1px #5fbf8a}
+@media(max-width:640px){#comm{left:14px;top:250px}}
+@media(max-height:480px){#comm{left:14px;top:104px;flex-direction:row;flex-wrap:wrap;width:min(300px,34vw)}#comm button{min-height:28px;padding:1px 8px}}
 @media(prefers-reduced-motion:reduce){#timer.low{animation:none}.card,.menu button,.btn,.bar i.lag{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -227,6 +240,9 @@ td.n,th.n{text-align:right}
 <div id="touch" hidden><div id="stick"><i></i></div>
   <button id="tMap" data-k="KeyM" aria-label="放大或收起地图">地图</button><button id="tPause" aria-label="暂停">Ⅱ</button><button id="tSkip" hidden>跳过指引</button>
   <div id="pads"><button class="howl" data-k="KeyT">嚎叫</button><button class="use" data-k="KeyE">互动</button><button class="spec" data-k="Alt">绝技</button><button class="roll" data-k="ShiftLeft">闪避</button><button class="jump" data-k="Space">跳</button><button class="hit" data-k="Hit">攻击</button></div></div>
+
+<div id="comm" hidden><button data-comm="mic"></button><button data-comm="chat">打字<kbd>Enter</kbd></button><button data-comm="say">说话转文字<kbd>B</kbd></button><span id="talkers"></span></div>
+<form id="chat" hidden><input id="chatIn" class="field" maxlength="60" autocomplete="off" aria-label="发给队友的话" placeholder="发给队友的话"><button type="button" class="btn ghost" id="chatMic">说话</button><button class="btn">发送</button></form>
 
 <main id="menu" class="page shade">
   <h1>血廊</h1>
@@ -260,6 +276,9 @@ td.n,th.n{text-align:right}
     <div class="roomcode"><span class="hint">房间码</span><b id="rc"></b><button class="btn ghost" id="bCopy">复制</button></div>
     <p class="row" id="modeRow"><span class="seg"><button id="mCo" aria-pressed="true">合作</button><button id="mVs" aria-pressed="false">对抗</button></span><span class="hint" id="modeHint"></span></p>
     <ul id="who"></ul>
+    <p class="row" style="margin:14px 0 0"><button class="btn ghost" data-comm="mic"></button><button class="btn ghost" data-comm="chat">打字</button><button class="btn ghost" data-comm="say">说话转文字</button></p>
+    <p class="hint" id="lbVoice">开麦后，房间里所有人都能听到你，建议戴耳机。说话转文字由浏览器的在线服务识别，你说的话会发给浏览器厂商。</p>
+    <div id="lbLog" aria-live="polite"></div>
     <p class="row foot"><button class="btn" id="bStart">开始</button><span class="hint" id="waitHint"></span></p>
   </div>
   <p class="err" id="lbErr" role="status"></p>
@@ -283,10 +302,15 @@ td.n,th.n{text-align:right}
       <div class="opt"><label for="sSen">视角灵敏度</label><span class="rng"><input id="sSen" type="range" min=".3" max="2.5" step=".1"><output class="num" for="sSen"></output></span></div>
       <div class="opt"><span>语言 / Language</span><span class="seg"><button id="langZh">中文</button><button id="langEn">English</button></span></div>
       <div class="opt"><span>画质</span><span class="seg"><button id="qHi">高</button><button id="qLo">流畅</button></span></div>
+      <div class="opt"><span>语音旁白</span><span class="seg"><button id="ttsOn">开</button><button id="ttsOff">关</button></span></div>
+      <div class="opt"><span>喊口令操作</span><span class="seg"><button id="cmdOn">开</button><button id="cmdOff">关</button></span></div>
+      <p class="hint">口令：攻击、闪避、跳、劈、开门、技能、战术、地图、前进、后退、左转、右转、停、暂停、继续。由浏览器的在线服务识别，你说的话会发给浏览器厂商。</p>
+      <p class="err" id="vMsg" role="status" style="margin:0"></p>
+      <div class="opt"><label for="sVc">队友说话音量</label><span class="rng"><input id="sVc" type="range" min="0" max="2" step=".1"><output class="num" for="sVc"></output></span></div>
       <div class="opt" id="tutRow"><span>新手指引</span><button class="btn ghost" id="bTut">下一局再看一次</button></div>
     </div>
     <div>
-      <dl class="keys kb"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移动</dd><dt>鼠标 / 方向键</dt><dd>转视角</dd><dt>左键 / <kbd>J</kbd></dt><dd>攻击，在空中就是跳劈</dd><dt>右键 / <kbd>K</kbd></dt><dd>干员主动技能</dd><dt><kbd>空格</kbd></dt><dd>跳</dd><dt><kbd>Shift</kbd></dt><dd>闪避</dd><dt><kbd>E</kbd></dt><dd>开暗门、开宝箱、拿武器</dd><dt><kbd>M</kbd></dt><dd>放大或收起地图</dd><dt><kbd>T</kbd></dt><dd>干员战术技能</dd></dl>
+      <dl class="keys kb"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移动</dd><dt>鼠标 / 方向键</dt><dd>转视角</dd><dt>左键 / <kbd>J</kbd></dt><dd>攻击，在空中就是跳劈</dd><dt>右键 / <kbd>K</kbd></dt><dd>干员主动技能</dd><dt><kbd>空格</kbd></dt><dd>跳</dd><dt><kbd>Shift</kbd></dt><dd>闪避</dd><dt><kbd>E</kbd></dt><dd>开暗门、开宝箱、拿武器</dd><dt><kbd>M</kbd></dt><dd>放大或收起地图</dd><dt><kbd>T</kbd></dt><dd>干员战术技能</dd><dt><kbd>V</kbd></dt><dd>联机时开关麦克风</dd><dt><kbd>Enter</kbd></dt><dd>联机时打字</dd><dt><kbd>B</kbd></dt><dd>联机时说话转文字</dd></dl>
       <dl class="keys tc"><dd>左手拖动移动，右手拖动转视角。跳起来再点「攻击」是跳劈。右侧「绝技」和「战术」按钮使用当前干员技能；右上角地图可以放大。</dd></dl>
       <p class="legend"><span>地图（不画密室）</span><span><i style="background:#ff4a2e"></i>谜题</span><span><i style="background:#e9b659"></i>宝箱</span><span><i style="background:#8a7a68;border-radius:0"></i>出口</span></p>
     </div>
@@ -849,7 +873,7 @@ const settings={get nick(){return store.get('nick','')||'迷路的人'}};
 const net={id:'me',t:null,peers:new Map(),seq:0,q:[],hostId:null,last:0,col:0,code:''};
 const nameOf=id=>id===net.id?(G.multi?settings.nick:'你'):(net.peers.get(id)?.st.n||'某人');
 function ev(type,...a){net.seq++;if(net.t){net.q.push([net.seq,type,...a]);if(net.q.length>26)net.q.shift()}onEv(net.id,type,a)}
-function packMe(){const s={n:settings.nick,c:net.col,x:r2(me.x),y:r2(me.y),z:r2(me.z),r:r2(me.yaw),v:r2(cam.yaw),a:me.a,co:me.combo,w:me.w,ar:meta.armor,hp:Math.ceil(me.hp),mh:me.mhp,s:me.score,k:me.kills,se:me.secrets,ta:Math.round(me.tauntAll),al:me.alive?1:0,ex:me.exited?1:0,tn:me.taunt>0?1:0,sp:r2(me.spd),rd:G.rd,q:net.q};
+function packMe(){const s={n:settings.nick,c:net.col,x:r2(me.x),y:r2(me.y),z:r2(me.z),r:r2(me.yaw),v:r2(cam.yaw),a:me.a,co:me.combo,w:me.w,ar:meta.armor,hp:Math.ceil(me.hp),mh:me.mhp,s:me.score,k:me.kills,se:me.secrets,ta:Math.round(me.tauntAll),al:me.alive?1:0,ex:me.exited?1:0,tn:me.taunt>0?1:0,sp:r2(me.spd),rd:G.rd,q:net.q,au:vc.pack()};
   if(G.host)s.h={rd:G.rd,sd:G.seed,ch:G.ch,lv:G.lv,ph:G.ph,t:Math.round(G.t*10)/10,vs:G.pvp?1:0,pz:[G.pz.done,G.pz.ok?1:0],dr:[...G.doors],op:[...G.opened],cs:G.drops.map(c=>[c.id,r2(c.x),r2(c.z)]),fz:freeze>0?1:0,
     e:[...enemies.values()].map(e=>[e.id,e.t,Math.round(e.x*20),Math.round(e.z*20),Math.round(e.r*20),e.s,Math.ceil(e.hp/e.mhp*100)])};
   return s}
@@ -861,7 +885,7 @@ function onState(id,s){if(!s||typeof s!=='object'||id===net.id)return;let p=net.
   p?.h.setArmor(s.ar);
   if(!p){if(net.peers.size>=5)return;
     p={id,st:s,...peerLook(s),x:s.x,y:s.y,z:s.z,r:s.r,seq:Array.isArray(s.q)&&s.q.length?num(s.q[s.q.length-1][0]):0,a:-1,at:0};net.peers.set(id,p);feed(`${s.n} 走进了迷宫`,PCOL[s.c]);drawLobby()}
-  const ch=p.st.n!==s.n||p.st.s!==s.s||p.st.c!==s.c;if(p.st.c!==s.c){scene.remove(p.h.g,p.pillar);p.tag.remove();Object.assign(p,peerLook(s));p.a=-1}p.st=s;p.seen=performance.now();
+  const ch=p.st.n!==s.n||p.st.s!==s.s||p.st.c!==s.c;if(p.st.c!==s.c){scene.remove(p.h.g,p.pillar);p.tag.remove();Object.assign(p,peerLook(s));p.a=-1}p.st=s;p.seen=performance.now();if(s.au){vc.hear(p,s.au);s.au=null}
   if(s.h&&typeof s.h==='object'){if(!G.host){net.hostId=id;applyHost(s.h)}else if(G.multi&&net.elect&&id<net.id){G.host=false;net.hostId=id;net.elect=false}}
   if(Array.isArray(s.q))for(const e of s.q){if(!Array.isArray(e)||num(e[0])<=p.seq)continue;p.seq=num(e[0]);try{onEv(id,String(e[1]),e.slice(2))}catch(err){console.warn(err)}}
   if(ch)drawLobby()}
@@ -938,7 +962,7 @@ async function connect(code,create){leaveNet();net.code=code;net.col=create?0:1+
   try{net.t=window.claude?.use?await roomJoin(code):await webJoin(code,create);me.id=net.id;pushNet(true);
     if(!create){for(let i=0;i<80&&!net.hostId;i++)await new Promise(r=>setTimeout(r,100));if(!net.hostId)throw new Error('没有找到这个房间，检查一下房间码')}}
   catch(e){leaveNet();throw e.code?new Error(e.code==='not_permitted'?'你的账号不能在这个页面里联机':'联机连接失败，再试一次'):e}}
-function leaveNet(){if(net.t){try{net.t.leave()}catch{}}net.t=null;for(const p of net.peers.values()){scene.remove(p.h.g,p.pillar);p.tag.remove()}net.peers.clear();net.q=[];net.hostId=null;net.elect=false;net.id='me';G.multi=false;G.host=true;G.pvp=false}
+function leaveNet(){vc.stop();closeChat();$('comm').hidden=true;if(net.t){try{net.t.leave()}catch{}}net.t=null;for(const p of net.peers.values()){scene.remove(p.h.g,p.pillar);p.tag.remove()}net.peers.clear();net.q=[];net.hostId=null;net.elect=false;net.id='me';G.multi=false;G.host=true;G.pvp=false}
 function pushNet(force){const n=performance.now();if(!net.t||(!force&&n-net.last<62))return;net.last=n;fixCol();try{net.t.send(packMe())}catch(e){console.warn(e)}
   for(const p of[...net.peers.values()])if(n-p.seen>12000)onLeave(p.id)}
 
@@ -963,6 +987,7 @@ function onEv(from,type,a){const mine=from===net.id;switch(type){
   case'streak':if(!mine)feed(`${nameOf(from)} ${STREAK[Math.min(a[0]|0,5)]||''}`,'#ff4a2e');break;
   case'secret':if(!mine)feed(`${nameOf(from)} 发现了一间密室`,'#8fe3c0');break;
   case'died':if(G.multi)feed(mine?`你被${a[0]}杀死了`:`${nameOf(from)} 被${String(a[0]).slice(0,12)}杀死了`,'#ff4a2e');if(a[1]===net.id&&!mine){addScore(150,'击倒 '+nameOf(from));me.kills++}break;
+  case'say':chatLine(from,a[0]);break;
   case'exit':if(G.multi)feed(`${nameOf(from)} 第 ${a[0]} 个逃了出去`,'#e9b659');if(G.host&&!G.firstExit){G.firstExit=true;if(G.multi)G.t=Math.min(G.t,25)}break;
 }}
 const STREAK=['','','双杀','三连杀','杀疯了','屠夫'];
@@ -992,7 +1017,7 @@ function startLevel(){
   tut.start(!tutorialSeen&&G.lv===1);
   if(G.host){const np=1+net.peers.size;for(const e of L.enemies){if(tut.on&&!G.multi&&hyp(e.x-st.cx,e.z-st.cz)<16)continue;spawn(e,np)}}
   G.mode='play';show(null);$('hud').hidden=false;$('touch').hidden=false;$('where').textContent=`${chapName(G.ch)}　第 ${G.lv} 关`;
-  banner(G.lv===5||G.lv===10?'守门人醒了':`第 ${G.lv} 关`,goalText()[0]);A.play('sting');lockMouse();mapT=0;guideT=0;wispT=0;$('feed').replaceChildren()}
+  banner(G.lv===5||G.lv===10?'守门人醒了':`第 ${G.lv} 关`,goalText()[0]);tts.level();A.play('sting');lockMouse();mapT=0;guideT=0;wispT=0;$('feed').replaceChildren()}
 function refreshMax(){const u=me.up;me.mhp=Math.max(40,activeOperator().hp+u.hp-20*u.hunger+(me.w===3?40:0));me.hp=Math.min(me.hp,me.mhp)}
 function endRound(win){if(G.over)return;G.over=true;G.ph=win?2:3;tutorialSeen=true;store.set('tut',true);tut.on=false;$('guide').hidden=true;
   freeMouse();A.play(win?'win':'dead');G.mode='result';
@@ -1023,7 +1048,7 @@ function resumeMid(m){try{
   Object.assign(me,m.me,{buff:{...m.me.buff},ifr:2});refreshMax();me.hp=clamp(m.me.hp,1,me.mhp);collide(L,me,.45);hero.setW(me.w);[cam.yaw,cam.pitch]=m.cam;
   Object.assign(bot,{x:m.bot[0],z:m.bot[1],field:null});
   if(m.tut)Object.assign(tut,m.tut,{on:true});else tut.on=false;tut.draw();
-  banner(`继续第 ${G.lv} 关`,goalText()[0]);saveMid();return true}catch(e){console.warn('存档读取失败',e);return false}}
+  banner(`继续第 ${G.lv} 关`,goalText()[0]);tts.level('继续');saveMid();return true}catch(e){console.warn('存档读取失败',e);return false}}
 function playRun(){if(!run)newRun();else if(!run.metaApplied){addMeta(run.up);store.set('run',run)}
   me.up={...blankUp(),...run.up};me.w=run.w||0;me.score=run.score||0;me.doll=!!run.doll;const m=midOf();if(!m||!resumeMid(m)){me.w=run.w||0;me.score=run.score||0;me.doll=!!run.doll;hostStart(run.ch,run.lv)}}
 // 手动存档位
@@ -1065,15 +1090,15 @@ function ambush(p){const f=field(L,ti(p.x),ti(p.z));const o=[];for(let j=1;j<L.G
 function wake(x,z,r){for(const e of enemies.values())if(e.s===0&&hyp(e.x-x,e.z-z)<r){e.s=1;e.st=0}}
 function puzzleFx(k,i){const p=L?.pz[i];if(k==='solve'){solve();return}if(!p)return;A.play(k==='good'?'right':'wrong',p.x,p.z);
   if(k==='good'){burst(p.x,1.8,p.z,30,'#ff9a3a',3,4,1);feed(L.kind==='B'?'火盆亮了':'雕像睁开了眼','#e9b659')}
-  else{cam.shake=.35;banner(L.kind==='S'?'顺序错了':'选错了','它们听见了');if(W.pz[i]?.mad)W.pz[i].m.material=W.pz[i].mad;if(L.kind==='S')G.pz.done=[]}}
-function solve(){if(G.pz.ok)return;G.pz.ok=true;if(L.kind!=='X'&&L.kind!=='S'&&L.kind!=='B'&&!G.pz.done.length)G.pz.done=[L.kind==='P'?L.right:0];A.play('gate');cam.shake=.3;banner('大门开了',`还剩 ${fmt(G.t)}`);guideT=9}
+  else{cam.shake=.35;banner(L.kind==='S'?'顺序错了':'选错了','它们听见了');tts.say((L.kind==='S'?'顺序错了':'选错了')+'，它们听见了');if(W.pz[i]?.mad)W.pz[i].m.material=W.pz[i].mad;if(L.kind==='S')G.pz.done=[]}}
+function solve(){if(G.pz.ok)return;G.pz.ok=true;if(L.kind!=='X'&&L.kind!=='S'&&L.kind!=='B'&&!G.pz.done.length)G.pz.done=[L.kind==='P'?L.right:0];A.play('gate');cam.shake=.3;banner('大门开了',`还剩 ${fmt(G.t)}`);tts.say('大门开了，快去出口');guideT=9}
 function openDoor(k,quiet,from){const s=L?.secrets[k];if(!s||s.open)return;s.open=true;G.doors.add(k);L.g[s.t]=0;fields.clear();
-  if(!quiet){A.play('door',s.x,s.z);cam.shake=Math.max(cam.shake,.2);burst(s.x,2,s.z,40,'#8d8276',2.4,2,1.2);if(from===net.id){me.secrets++;addScore(200,'发现密室');ev('secret');tut.door=true;banner('发现密室')}}}
+  if(!quiet){A.play('door',s.x,s.z);cam.shake=Math.max(cam.shake,.2);burst(s.x,2,s.z,40,'#8d8276',2.4,2,1.2);if(from===net.id){me.secrets++;addScore(200,'发现密室');ev('secret');tut.door=true;banner('发现密室');tts.say('发现密室')}}}
 
 /* ---- 宝箱与物品 ---- */
 function openChest(c){ev('chest',c.id);tut.chest=true;burst(c.x,.8,c.z,24,'#ffc65a',2.5,5,.9);
   const pool=ITEMS.filter(i=>!(c.gold||tut.on)||!i.bad),tot=pool.reduce((a,i)=>a+i.w,0);let r=Math.random()*tot,it=pool[0];for(const i of pool){r-=i.w;if(r<=0){it=i;break}}
-  const k=ITEMS.indexOf(it);banner(it.n,it.t);
+  const k=ITEMS.indexOf(it);banner(it.n,it.t);tts.say(`${it.n}。${it.t}`);
   if(k===0)heal(45);if(k===1)me.buff.dmg=20;if(k===2)me.buff.spd=20;if(k===3)ev('time');if(k===4)me.buff.eye=20;if(k===5)me.doll=true;if(k===6)ev('ice');if(k===7){A.play('sting');cam.shake=.4;ev('summon',0,r2(c.x),r2(c.z))}
   if(k===5)me.doll=true;addScore(c.gold?100:20)}
 function heal(n){me.hp=Math.min(me.mhp,me.hp+n*(activeOperator().role==='支援'?1.2:1))}
@@ -1299,7 +1324,7 @@ const tut={on:false,step:0,get hold(){return this.on&&this.step<4},get calm(){re
   finish(){this.on=false;tutorialSeen=true;store.set('tut',true);$('guide').hidden=true},
   draw(){$('guide').hidden=!this.on;if(!this.on)return;$('gstep').textContent=`新手指引 ${this.step+1}/${this.steps.length}`;$('gtext').innerHTML=this.steps[this.step].t()},
   tick(dt){if(!this.on)return;this.stepT+=dt;this.moved+=me.spd*dt;if(!this.steps[this.step].ok()){if(this.step===4&&this.stepT>9&&![...enemies.values()].some(e=>e.s>0)&&G.host){this.stepT=0;this.steps[4].go()}return}
-    if(this.stepT<.5)return;this.stepT=0;if(this.step===2)this.dodge=false;this.step++;if(this.step>=this.steps.length){this.finish();return}A.play('pick');this.steps[this.step].go?.();this.draw()}};
+    if(this.stepT<.5)return;this.stepT=0;if(this.step===2)this.dodge=false;this.step++;if(this.step>=this.steps.length){this.finish();return}A.play('pick');this.steps[this.step].go?.();this.draw();tts.say($('gtext').textContent)}};
 
 /* ---- 鬼火引路 ---- */
 let guideT=0,wispT=0,wispPath=[];
@@ -1368,14 +1393,14 @@ function soloStats(win){const d=document.createElement('div');d.className='stats
 function showResult(win){if(G.mode!=='result')return;show('result');$('hud').hidden=true;$('touch').hidden=true;picked=false;const last=win&&G.lv===LEVELS,mine=win&&(me.exited||!G.multi);
   $('rTitle').textContent=win?(last?`${chapName(G.ch)}　通关`:me.exited?'你逃出来了':'有人逃出去了'):(me.lastHit==='合拢的迷宫'||me.alive?'迷宫合拢了':'你死在了这里');
   $('rTitle').className=win?'win':'lose';$('rText').textContent=win?(last?`十关打通了。门后面是${chapName(G.ch+1)}，那里的东西更快，也更饿。`:`第 ${G.lv} 关用时 ${fmt(ROUND-Math.min(ROUND,G.t))}。下一关的迷宫和密室都会换位置。`):(G.t<=0?'三分钟到了，墙从四面合上。':`杀死你的是${me.lastHit||'黑暗'}。`);
-  $('rTable').replaceChildren(G.multi?table():soloStats(win));const cs=$('rCards');cs.replaceChildren();
+  tts.say(`${$('rTitle').textContent}。${$('rText').textContent}`);$('rTable').replaceChildren(G.multi?table():soloStats(win));const cs=$('rCards');cs.replaceChildren();
   if(mine){const h=document.createElement('p');h.className='hint';h.textContent='选一样带走，它会一直跟着你。';const g=document.createElement('div');g.className='cards';
     const p=[...UPS].sort(()=>Math.random()-.5).slice(0,3);p.forEach((u,i)=>{const b=document.createElement('button');b.className='card'+(u.c?' curse':'');b.innerHTML=`<kbd>${i+1}</kbd><b>${u.n}</b><span>${u.t}</span>`;b.onclick=()=>pick(u,g,b);g.append(b)});cs.append(h,g)}
   const nx=$('bNext');nx.hidden=mine||!G.host;nx.textContent=win?(last?'进入下一章':'下一关'):'重试这一关';$('rWait').textContent=G.host?'':'等房主开始下一局';$('bHome').textContent=G.multi?'离开房间':'回主菜单'}
 function pick(u,g,b){if(picked)return;picked=true;A.play('pick');me.up[u.k]+=u.v;if(!G.multi){run.up=me.up;store.set('run',run);advance(true);return}for(const c of g.children)if(c!==b)c.style.opacity=.25;$('bNext').hidden=!G.host}
 function advance(win){if(!G.host)return;if(!G.multi){me.up={...blankUp(),...run.up};me.score=run.score;me.w=run.w;hostStart(run.ch,run.lv);return}
   const w=G.ph===2;hostStart(w&&G.lv===LEVELS?G.ch+1:G.ch,w?(G.lv===LEVELS?1:G.lv+1):G.lv)}
-function goHome(){saveMid();freeMouse();if(!G.multi&&G.mode==='play'&&run){me.score=run.score}leaveNet();G.mode='menu';G.over=true;tut.on=false;menuScene();drawMenu();show('menu');$('hud').hidden=true;$('touch').hidden=true}
+function goHome(){saveMid();tts.stop();setTimeout(()=>ears.sync());freeMouse();if(!G.multi&&G.mode==='play'&&run){me.score=run.score}leaveNet();G.mode='menu';G.over=true;tut.on=false;menuScene();drawMenu();show('menu');$('hud').hidden=true;$('touch').hidden=true}
 function menuScene(){G.menu=true;for(const id of[...enemies.keys()])removeEnemy(id);clearFx();fields.clear();L=genLevel((Math.random()*1e9)|0,1,6);buildWorld(L);W.seen=new Uint8Array(L.n*L.n);if(hero)hero.g.visible=false;near=null;
   let best=null,bs=-1;for(const s of W.statues){let q=0;for(let d=2;d<5;d+=.5)if(losClear(L,s.x,s.z,s.x+Math.sin(s.ry)*d,s.z+Math.cos(s.ry)*d))q++;const fl=W.flames.reduce((m,f)=>Math.min(m,hyp(f.x-s.x,f.z-s.z)),9);q-=fl*.4;if(q>bs){bs=q;best=s}}W.menuS=best||{x:L.start.cx,z:L.start.cz,ry:0}}
 function drawMenu(){const s=$('bGo').querySelector('small');const m=midOf(),go=run&&(m||run.lv>1||run.ch>1);$('bGo').firstChild.textContent=go?'继续游戏 ':'开始游戏 ';s.textContent=go?`${chapName(run.ch)}　第 ${run.lv} 关${m?`　剩 ${fmt(m.t)}`:''}`:tutorialSeen?'第一章　第 1 关':'第一局有新手指引';$('bNew').hidden=!go;$('bRel').querySelector('small').textContent=`${relicGot.size}/${RELICS.length}`;$('bWorkshop').querySelector('small').textContent=`${Math.max(0,relicGot.size-meta.spent)} 碎片 · ${armorInfo().n}`;$('bOps').querySelector('small').textContent=activeOperator().n;$('bMods').querySelector('small').textContent=modState.activeName;$('bBot').setAttribute('aria-pressed',String(botEnabled));$('bBot').firstChild.textContent=`人机队友：${botEnabled?'开启':'关闭'} `;const b=store.get('best',{});$('best').hidden=!b.score;$('best').textContent=b.score?`最高 ${b.score} 分，到过${chapName(b.ch||1)}`:''}
@@ -1408,7 +1433,7 @@ $('bBot').onclick=()=>{botEnabled=!botEnabled;store.set('bot',botEnabled);drawMe
 $('saveMod').onclick=()=>{const name=$('modName').value.trim();if(!name){$('modName').focus();return}const enabled={...modState.enabled};const i=modState.custom.findIndex(x=>x.name===name);const pack={name,enabled};if(i>=0)modState.custom[i]=pack;else modState.custom.push(pack);useModPack(name,enabled)};
 const drawRange=(i,t)=>{i.style.setProperty('--v',(i.value-i.min)/(i.max-i.min)*100+'%');i.nextElementSibling.textContent=t};
 const drawSet=()=>{drawRange($('sVol'),Math.round($('sVol').value*100)+'%');drawRange($('sSen'),(+$('sSen').value).toFixed(1))};
-const openSet=()=>{$('sVol').value=A.vol;$('sSen').value=sens;drawSet();$('tutRow').hidden=G.mode==='play';drawQ();show('setting')};$('bSet').onclick=$('bPSet').onclick=openSet;
+const openSet=()=>{$('sVol').value=A.vol;$('sSen').value=sens;drawSet();drawVoice();$('vMsg').textContent='';$('tutRow').hidden=G.mode==='play';drawQ();show('setting')};$('bSet').onclick=$('bPSet').onclick=openSet;
 const goBack=()=>{if(G.mode==='play'){show('pause');return}drawMenu();show('menu')};
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=goBack);
 $('sVol').oninput=e=>{A.setVol(+e.target.value);drawSet()};$('sSen').oninput=e=>{sens=+e.target.value;store.set('sen',sens);drawSet()};
@@ -1424,6 +1449,93 @@ $('bLeave').onclick=()=>goHome();$('bCopy').onclick=async e=>{const b=e.target;t
 $('mCo').onclick=()=>{G.pvp=false;drawLobby()};$('mVs').onclick=()=>{G.pvp=true;drawLobby()};
 $('bStart').onclick=()=>hostStart(1,1);$('bNext').onclick=()=>advance();$('bHome').onclick=goHome;$('bQuit').onclick=goHome;$('bResume').onclick=()=>pause(false);
 
+/* ===================== 语音与聊天 ===================== */
+const vNote=t=>{feed(t,'#e9b659');$('vMsg').textContent=t;if(G.mode==='lobby')$('lbErr').textContent=t};
+// 旁白：浏览器自带的中文朗读，音量跟着游戏音量。没有中文声音的设备就不念
+const tts={on:store.get('tts',true),tm:0,sy:window.speechSynthesis,
+  voice(){const v=this.sy.getVoices();return{any:v.length>0,zh:v.find(x=>/^zh[-_](CN|Hans)/i.test(x.lang))||v.find(x=>/^(zh|cmn)/i.test(x.lang))}},
+  say(t){if(!this.on||!this.sy||A.vol<=0||!t)return;this.stop();this.tm=setTimeout(()=>{const{any,zh}=this.voice();if(any&&!zh)return;const u=new SpeechSynthesisUtterance(t.replace(/\s*\d+\s*\/\s*\d+/g,'').replace(/\s+/g,' '));u.lang='zh-CN';if(zh)u.voice=zh;u.volume=Math.min(1,A.vol);u.rate=1.08;this.sy.speak(u)},80)},
+  stop(){clearTimeout(this.tm);this.sy?.cancel()},
+  level(pre=''){this.say(tut.on?$('gtext').textContent:`${pre}第 ${G.lv} 关。${goalText().join('。')}`)}};
+tts.sy?.getVoices();
+
+// 联机语音：麦克风 → 12kHz、每 60 毫秒一帧 → ADPCM 压到四分之一 → 搭在本来就在发的状态消息里。
+// 每条消息带最近几帧，丢一两条也听不出来；接收方按编号去重
+const STEP=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+const STEPI=[-1,-1,-1,-1,2,4,6,8], VHZ=12000, VN=720;
+const adStep=(s,c)=>{const st=STEP[s.i];let d=st>>3;if(c&4)d+=st;if(c&2)d+=st>>1;if(c&1)d+=st>>2;s.p=clamp(s.p+(c&8?-d:d),-32768,32767);s.i=clamp(s.i+STEPI[c&7],0,88);return s.p};
+function vEnc(f,s){const o=new Uint8Array(3+VN/2);s.p=Math.round(clamp(f[0],-1,1)*32767);o[0]=s.p&255;o[1]=s.p>>8&255;o[2]=s.i;
+  for(let k=0;k<VN;k++){let d=Math.round(clamp(f[k],-1,1)*32767)-s.p,c=0,st=STEP[s.i];if(d<0){c=8;d=-d}if(d>=st){c|=4;d-=st}if(d>=st>>1){c|=2;d-=st>>1}if(d>=st>>2)c|=1;adStep(s,c);o[3+(k>>1)]|=k&1?c<<4:c}
+  return btoa(String.fromCharCode(...o))}
+function vDec(b){const u=atob(b);if(u.length!==3+VN/2)return null;const at=i=>u.charCodeAt(i),s={p:(at(0)|at(1)<<8)<<16>>16,i:Math.min(88,at(2))},f=new Float32Array(VN);for(let k=0;k<VN;k++)f[k]=adStep(s,at(3+(k>>1))>>(k&1?4:0)&15)/32768;return f}
+const MICJS=`registerProcessor('mic',class extends AudioWorkletProcessor{constructor(){super();this.p=0;this.n=0;this.z=0;this.b=new Float32Array(${VN})}
+process(i){const c=i[0][0];if(c){const st=sampleRate/${VHZ};let p=this.p;while(p<c.length){const k=Math.floor(p),a=k?c[k-1]:this.z;this.b[this.n++]=a+(c[k]-a)*(p-k);if(this.n===${VN}){this.port.postMessage(this.b);this.n=0}p+=st}this.p=p-c.length;this.z=c[c.length-1]}return true}})`;
+const vc={on:false,busy:false,vol:store.get('vcv',1),seq:0,out:[],hang:0,pre:null,st:{p:0,i:0},stream:null,nodes:[],mod:null,gain:null,talk:0,
+  async start(){if(this.on||this.busy||!net.t)return;if(window.claude?.use||!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){vNote('这个浏览器或页面不支持语音聊天');return}
+    this.busy=true;let s=null;const t=net.t;try{A.start();s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      const c=A.ctx;if(this.mod!==c){const u=URL.createObjectURL(new Blob([MICJS],{type:'text/javascript'}));await c.audioWorklet.addModule(u);URL.revokeObjectURL(u);this.mod=c}
+      if(net.t!==t){s.getTracks().forEach(x=>x.stop());return}
+      const src=c.createMediaStreamSource(s),l1=c.createBiquadFilter(),l2=c.createBiquadFilter(),n=new AudioWorkletNode(c,'mic'),z=c.createGain();l1.type=l2.type='lowpass';l1.frequency.value=l2.frequency.value=5000;z.gain.value=0;
+      src.connect(l1).connect(l2).connect(n).connect(z).connect(c.destination);n.port.onmessage=e=>this.frame(e.data);s.getTracks()[0].onended=()=>{this.stop();vNote('麦克风断开了')};
+      this.stream=s;this.nodes=[src,l1,l2,n,z];this.on=true}
+    catch(e){s?.getTracks().forEach(x=>x.stop());vNote(e.name==='NotAllowedError'?'没有麦克风权限。请在浏览器地址栏里允许麦克风，再试一次':e.name==='NotFoundError'?'没有找到麦克风':'麦克风打不开，可能正被别的程序占用')}
+    finally{this.busy=false;drawComm()}},
+  stop(){if(this.stream){const t=this.stream.getTracks();t.forEach(x=>{x.onended=null;x.stop()});this.nodes.forEach(n=>n.disconnect())}this.stream=null;this.nodes=[];this.on=false;this.out=[];this.hang=0;this.pre=null;drawComm()},
+  // 有人声才发；开口前的那一帧也补上，免得吃掉第一个字
+  frame(f){let e=0;for(const v of f)e+=v*v;const loud=Math.sqrt(e/VN)>.01,was=this.hang>0;this.hang=loud?7:this.hang-1;if(this.hang<=0){this.pre=f;return}
+    if(!was&&this.pre)this.put(this.pre);this.pre=null;this.put(f);this.talk=performance.now()},
+  put(f){this.out.push([this.seq++,vEnc(f,this.st),performance.now()])},
+  pack(){const n=performance.now();this.out=this.out.filter(o=>n-o[2]<330).slice(-7);return this.out.length?this.out.map(o=>[o[0],o[1]]):undefined},
+  hear(p,au){if(!Array.isArray(au))return;for(const a of au.slice(-8)){if(!Array.isArray(a)||!Number.isSafeInteger(a[0])||typeof a[1]!=='string'||a[1].length>600||a[0]<=(p.auN??-1))continue;p.auN=a[0];let f=null;try{f=vDec(a[1])}catch{}if(f)this.play(p,f)}},
+  play(p,f){const c=A.ctx;p.talk=performance.now();if(!c||c.state!=='running'||this.vol<=0)return;if(!this.gain){this.gain=c.createGain();this.gain.gain.value=this.vol;this.gain.connect(c.destination)}
+    const n=c.currentTime;if(!(p.auT>n+.01))p.auT=n+.15;if(p.auT>n+.7)return;const b=c.createBuffer(1,VN,VHZ);b.copyToChannel(f,0);const s=c.createBufferSource();s.buffer=b;s.connect(this.gain);s.start(p.auT);p.auT+=VN/VHZ},
+  setVol(v){this.vol=v;store.set('vcv',v);if(this.gain)this.gain.gain.value=v}};
+const talking=o=>performance.now()-(o.talk||-1e9)<400;
+
+// 文字聊天
+function chatLine(from,t){t=String(t??'').replace(/\s+/g,' ').trim().slice(0,60);if(!t||!G.multi)return;const p=net.peers.get(from),n=performance.now();if(p){p.says=(p.says||[]).filter(x=>n-x<5000);if(p.says.length>=5)return;p.says.push(n)}
+  const c=PCOL[p?p.st.c:net.col],s=`${nameOf(from)}：${t}`;feed(s,c);const d=document.createElement('div');d.textContent=s;d.style.color=c;const l=$('lbLog');l.append(d);while(l.children.length>30)l.firstChild.remove();l.scrollTop=1e6}
+const sendChat=t=>{t=t.trim().slice(0,60);if(t&&net.t)ev('say',t)};
+function openChat(){if(!net.t)return;keys.clear();downL=false;$('chat').hidden=false;$('chatIn').focus()}
+function closeChat(){if(ears.cb)ears.cancel();$('chat').hidden=true;$('chatIn').value='';$('chatIn').blur()}
+$('chat').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value;closeChat();sendChat(t)};
+$('chatIn').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.stopPropagation()};
+function dictate(){if(!net.t)return;if(ears.cb){closeChat();return}openChat();$('chatIn').placeholder='请说话…';ears.listen((t,done)=>{$('chatIn').value=t.slice(0,60);if(done){$('chatIn').placeholder='发给队友的话';if(t){closeChat();sendChat(t)}}})}
+$('chatMic').onclick=dictate;
+
+// 语音识别：喊口令和说话转文字共用一个
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const CMDS=[['暂停'],['继续'],['Hit','攻击','进攻','公鸡','砍','劈','开火'],['ShiftLeft','闪避','闪开','翻滚','躲'],['Space','跳'],['KeyE','开门','打开','互动','拿'],['Alt','技能','绝技'],['KeyT','战术','嚎叫'],['KeyM','地图'],['前进','前进','向前','往前'],['后退','后退','向后','往后'],['左转','左转','向左','往左'],['右转','右转','向右','往右'],['掉头','掉头','转身'],['停','停','站住','别动']].map(([k,...w])=>[k,w.length?w:[k]]);
+const CMDRE=new RegExp(CMDS.flatMap(c=>c[1]).sort((a,b)=>b.length-a.length).join('|'),'g'),cmdOf=w=>CMDS.find(c=>c[1].includes(w))[0];
+const vmove={t:0,z:0,turn:0};
+function voiceCmd(w){const k=cmdOf(w);if(G.mode!=='play')return;if(k==='继续'){if(G.paused)pause(false);return}if(G.paused||!$('chat').hidden)return;feed(`口令：${w}`,'#a3937d');
+  if(k==='暂停')pause(true);else if(k==='前进'||k==='后退'){vmove.z=k==='前进'?1:-1;vmove.t=3}else if(k==='停')vmove.t=vmove.turn=0;else if(k==='左转')vmove.turn=Math.PI/2;else if(k==='右转')vmove.turn=-Math.PI/2;else if(k==='掉头')vmove.turn=Math.PI;else{press(k);if(k==='Alt')setTimeout(()=>release('Alt'),200)}}
+const ears={on:store.get('cmd',false)&&!!SR,rec:null,cb:null,next:0,fail:0,prime:0,last:{},
+  want(){return!!this.cb||this.on&&(G.mode==='play'&&!document.hidden||performance.now()<this.prime)},
+  sync(){if(!SR)return;const w=this.want();if(this.rec&&(!w||this.rec.say!==!!this.cb)){if(!this.rec.bye){this.rec.bye=true;this.rec.abort()}}else if(!this.rec&&w&&performance.now()>=this.next)this.open()},
+  open(){const r=new SR(),done=[];let text='',fin=false;r.say=!!this.cb;r.lang='zh-CN';r.interimResults=true;r.continuous=!r.say;this.rec=r;
+    r.onresult=e=>{if(r.bye)return;this.fail=0;if(r.say){text=[...e.results].map(x=>x[0].transcript).join('');fin=[...e.results].every(x=>x.isFinal);this.cb?.(text,false);return}
+      const deaf=tts.sy?.speaking,n=performance.now();for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(deaf){done[i]=t.length;continue}const from=Math.min(done[i]||0,t.length);CMDRE.lastIndex=from;let m;while(m=CMDRE.exec(t)){done[i]=CMDRE.lastIndex;const k=cmdOf(m[0]);if(n-(this.last[k]||-1e9)<350)continue;this.last[k]=n;voiceCmd(m[0]);CMDRE.lastIndex=done[i]}}};
+    r.onerror=e=>{if(r.bye||e.error==='aborted'||e.error==='no-speech')return;const w={'not-allowed':'没有麦克风权限。请在浏览器地址栏里允许麦克风，再试一次','service-not-allowed':'这个浏览器不允许语音识别','audio-capture':'麦克风打不开，可能正被别的程序占用','network':'连不上浏览器的语音识别服务，换个网络或换 Edge 浏览器再试','language-not-supported':'这个浏览器不能识别中文'}[e.error]||'语音识别出错：'+e.error;
+      this.fail++;if(r.say||e.error!=='network'||this.fail>2){r.fatal=true;vNote(w);if(!r.say)this.set(false)}};
+    r.onend=()=>{if(this.rec===r)this.rec=null;this.next=performance.now()+250*2**Math.min(this.fail,4);if(r.say&&!r.bye){const cb=this.cb;this.cb=null;cb?.(text,true);if(!text&&!r.fatal)vNote('没听清，再试一次')}};
+    try{r.start()}catch{this.rec=null;this.next=performance.now()+1000}},
+  listen(cb){if(!SR){vNote('这个浏览器不支持语音识别，可以改用打字');return}this.cb=cb;this.next=0;this.sync()},
+  cancel(){this.cb=null;$('chatIn').placeholder='发给队友的话';this.sync()},
+  set(on){if(on&&!SR){vNote('这个浏览器不支持语音识别，可以用 Chrome、Edge 或 Safari');on=false}this.on=on;store.set('cmd',on);this.fail=0;if(on){$('vMsg').textContent='';this.next=0;this.prime=performance.now()+6000}this.sync();drawVoice()}};
+const drawVoice=()=>{$('ttsOn').setAttribute('aria-pressed',tts.on);$('ttsOff').setAttribute('aria-pressed',!tts.on);$('cmdOn').setAttribute('aria-pressed',ears.on);$('cmdOff').setAttribute('aria-pressed',!ears.on);$('sVc').value=vc.vol;drawRange($('sVc'),Math.round(vc.vol*100)+'%')};
+$('ttsOn').onclick=()=>{tts.on=true;store.set('tts',true);drawVoice();$('vMsg').textContent=!tts.sy||tts.voice().any&&!tts.voice().zh?'这台设备没有中文朗读声音，旁白不会响':'';tts.say('语音旁白已打开')};$('ttsOff').onclick=()=>{tts.on=false;store.set('tts',false);tts.stop();drawVoice()};
+$('cmdOn').onclick=()=>ears.set(true);$('cmdOff').onclick=()=>ears.set(false);$('sVc').oninput=e=>{vc.setVol(+e.target.value);drawVoice()};
+const doComm=k=>{if(k==='mic')vc.on?vc.stop():vc.start();else if(k==='chat')openChat();else dictate()};
+document.querySelectorAll('[data-comm]').forEach(b=>b.onclick=()=>doComm(b.dataset.comm));
+function drawComm(){document.querySelectorAll('[data-comm=mic]').forEach(b=>{b.classList.toggle('on',vc.on);b.setAttribute('aria-pressed',vc.on);b.innerHTML=(vc.on?'麦克风：开':'麦克风：关')+(b.closest('#comm')?'<kbd>V</kbd>':'')})}
+drawComm();
+document.addEventListener('visibilitychange',()=>{ears.sync();if(document.hidden)tts.stop()});
+let voiceT=0,said={rd:-1};
+function voiceTick(dt){if((voiceT-=dt)>0)return;voiceT=.2;ears.sync();const play=G.mode==='play',on=!!net.t;if($('comm').hidden===(on&&play))$('comm').hidden=!(on&&play);
+  if(on){const who=[...net.peers.values()].filter(talking);setT($('talkers'),who.length?`🔊 ${who.map(p=>p.st.n).join('、')}`:'');if(G.mode==='lobby'){const o=[vc,...net.peers.values()];[...$('who').children].forEach((li,i)=>li.classList.toggle('talk',!!o[i]&&talking(o[i])))}}
+  if(play&&!G.over&&me.alive&&!me.exited&&!G.paused){if(said.rd!==G.rd)said={rd:G.rd,t:G.t<=30,hp:false};if(!said.t&&G.t<30){said.t=true;tts.say('还剩三十秒')}else if(!said.hp&&me.hp/me.mhp<.25){said.hp=true;tts.say('你快不行了')}if(me.hp/me.mhp>.6)said.hp=false}}
+
 /* ===================== 13. 操作 ===================== */
 let locked=false,noLock=false,expect=false,downL=false;
 let lockFail=0,everLocked=false,lockT=0,lockTry=0;
@@ -1434,19 +1546,21 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('pointerlockerror',()=>{if(!everLocked){if(++lockFail>1)noLock=true;return}clearTimeout(lockT);if(lockTry++<2)lockT=setTimeout(()=>{if(G.mode==='play'&&!G.paused&&!locked)lockMouse(true)},1300)});
 // 切到后台：单人就暂停，声音也停
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!G.multi&&G.mode==='play'&&!G.paused)pause(true);if(!G.multi)A.ctx?.suspend()}else A.ctx?.resume()});
-function pause(on){if(G.mode!=='play')return;G.paused=on;if(on){saveMid();freeMouse();$('pHint').textContent=G.multi?'联机时迷宫不会停下来。':'迷宫在等你。进度已自动保存。';$('bPSave').hidden=G.multi;$('bQuit').querySelector('small').textContent=G.multi?'':'下次可以接着打';drawUps();show('pause')}else{A.ctx?.resume();show(null);lockMouse()}}
+function pause(on){if(G.mode!=='play')return;G.paused=on;if(on){saveMid();tts.stop();closeChat();vmove.t=vmove.turn=0;freeMouse();$('pHint').textContent=G.multi?'联机时迷宫不会停下来。':'迷宫在等你。进度已自动保存。';$('bPSave').hidden=G.multi;$('bQuit').querySelector('small').textContent=G.multi?'':'下次可以接着打';drawUps();show('pause')}else{A.ctx?.resume();show(null);lockMouse()}}
 function drawUps(){const h=UPS.map(u=>[u,Math.round(me.up[u.k]/u.v)]).filter(a=>a[1]>0);$('pUps').textContent=h.length?'身上的强化：'+h.map(([u,n])=>u.n+(n>1?` ×${n}`:'')).join('、'):'';$('pUps').hidden=!h.length}
 const look=(dx,dy)=>{cam.yaw-=dx*.0024*sens;cam.pitch=clamp(cam.pitch+dy*.0019*sens,-.55,1.05);tut.turned+=Math.abs(dx)*.0024};
 addEventListener('mousemove',e=>{if(G.mode==='play'&&!G.paused&&!isTouch&&(locked||noLock||!document.pointerLockElement))look(clamp(e.movementX,-160,160),clamp(e.movementY,-160,160))});
 canvas.addEventListener('mousedown',e=>{if(G.mode!=='play'||G.paused)return;if(!locked&&!noLock&&!isTouch)lockMouse();if(e.button===0){downL=true;press('Hit')}if(e.button===2)press('Alt')});
 addEventListener('mouseup',e=>{if(e.button===0)downL=false;if(e.button===2)release('Alt')});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.code;
+  if(net.t&&G.mode==='play'&&!G.paused&&!e.repeat&&!e.ctrlKey&&!e.metaKey){const c={KeyV:'mic',Enter:'chat',NumpadEnter:'chat',KeyB:'say'}[k];if(c){e.preventDefault();doComm(c);return}}
   if(G.mode==='result'&&/^Digit[123]$/.test(k)){document.querySelectorAll('.card')[+k[5]-1]?.click();return}
   if(k==='Escape'){if(!$('setting').hidden||!$('relic').hidden||!$('saves').hidden){goBack();return}if(G.mode==='play'&&!locked)pause(!G.paused);return}
   if(G.mode!=='play'||G.paused)return;if(/^(Space|Arrow|Tab)/.test(k)||(e.ctrlKey||e.metaKey)&&/Key[SD]/.test(k))e.preventDefault();if(e.repeat)return;keys.add(k);press(k)});
 addEventListener('keyup',e=>{keys.delete(e.code);release(e.code)});addEventListener('blur',()=>{keys.clear();downL=false;me.block=false});
 let stick=null;
 function readInput(dt){const h=(...a)=>a.some(k=>keys.has(k))?1:0;input.x=h('KeyD')-h('KeyA');input.z=h('KeyW')-h('KeyS');if(stick){input.x=stick.x;input.z=stick.y}
+  if(vmove.t>0){vmove.t-=dt;if(input.x||input.z)vmove.t=0;else input.z=vmove.z}if(vmove.turn){const q=clamp(vmove.turn,-5*dt,5*dt);cam.yaw+=q;tut.turned+=Math.abs(q);vmove.turn=Math.abs(vmove.turn-q)<1e-4?0:vmove.turn-q}
   const r=h('ArrowRight')-h('ArrowLeft'),u=h('ArrowDown')-h('ArrowUp');if(r||u){cam.yaw-=r*2.4*dt;cam.pitch=clamp(cam.pitch+u*1.3*dt,-.55,1.05);tut.turned+=Math.abs(r)*2*dt}if(downL&&me.ground&&wantAtk<0)wantAtk=.05}
 $('tPause').addEventListener('pointerdown',ev=>{ev.stopPropagation();pause(true)});$('tSkip').addEventListener('pointerdown',ev=>{ev.stopPropagation();tut.finish()});
 addEventListener('touchstart',()=>{if(!isTouch){isTouch=true;document.body.classList.add('touch');$('touch').hidden=G.mode!=='play';if(tut.on)tut.draw()}},{passive:true});
@@ -1465,7 +1579,7 @@ function step(dt){ // 只算逻辑，不画
   for(const p of net.peers.values()){const q=1-Math.exp(-13*dt);if(hyp(p.st.x-p.x,p.st.z-p.z)>6){p.x=p.st.x;p.z=p.st.z}p.x=lerp(p.x,p.st.x,q);p.y=lerp(p.y,p.st.y,q);p.z=lerp(p.z,p.st.z,q);p.r+=angDiff(p.st.r,p.r)*q}
   if(W?.verity){const t=performance.now()*.001,a=cam.yaw;W.verity.position.set(me.x-Math.sin(a)*2.7+Math.sin(t*.8)*.35,1.7+Math.sin(t*1.8)*.22,me.z-Math.cos(a)*2.7+Math.cos(t*.8)*.35);W.verity.lookAt(me.x,1.4,me.z)}
   if(!G.host)for(const e of enemies.values())if(e.tx!=null){const q=1-Math.exp(-12*dt),ox=e.x,oz=e.z;e.x=lerp(e.x,e.tx,q);e.z=lerp(e.z,e.tz,q);e.r+=angDiff(e.tr,e.r)*q;e.st+=dt;e.spd=lerp(e.spd,hyp(e.x-ox,e.z-oz)/Math.max(dt,.001),.3)}
-  pushNet()}
+  pushNet();voiceTick(dt)}
 let camD=4.6;
 function moveCam(dt){if(G.menu){const s=W.menuS,t=G.time,nx=Math.sin(s.ry),nz=Math.cos(s.ry);cam.x=s.x+nx*2.7+nz*.5;cam.z=s.z+nz*2.7-nx*.5;cam.y=1.65+Math.sin(t*.5)*.05;cam.yaw=Math.atan2(s.x-cam.x,s.z-cam.z)+(innerWidth>innerHeight?.5:.0)+Math.sin(t*.23)*.05;cam.pitch=-.1;camera.position.set(cam.x,cam.y,cam.z);camera.rotation.set(-cam.pitch,cam.yaw+Math.PI,0,'YXZ');return}
   let f=me;if((!me.alive&&me.dt>2||me.exited)&&G.multi){const p=[...net.peers.values()].find(p=>p.st.al&&!p.st.ex&&p.st.rd===G.rd);if(p)f=p}
@@ -1500,7 +1614,7 @@ function visuals(dt,t){
   const all=rows(),lead=G.multi&&all[0].s>0&&!all[0].me?all[0].n:'';
   for(const p of net.peers.values()){const vis=!G.menu&&p.st.rd===G.rd&&!p.st.ex;p.h.g.visible=vis;p.pillar.visible=vis&&!!p.st.tn;p.pillar.position.set(p.x,15,p.z);if(!vis){p.tag.style.display='none';continue}
     if(p.a!==p.st.a){p.a=p.st.a;p.at=0}p.at+=dt;p.h.setW(p.st.w);p.h.setArmor(p.st.ar);p.h.g.position.set(p.x,p.y,p.z);p.h.g.rotation.y=p.r;const D=[1,1,1,.45,.4,1,1.1,.5,.4,.8][p.a]||1;poseHero(p.h,p.a,clamp(p.at/D,0,1),p.st.sp,t,dt,p.st.co);p.crown.visible=p.st.n===lead;p.crown.rotation.y+=dt;
-    if(G.pvp&&!p.st.tn&&!losClear(L,me.x,me.z,p.x,p.z))p.tag.style.display='none';else{setT(p.tag,`${p.st.n}　${p.st.al?Math.ceil(p.st.hp):'倒下了'}`);place(p.tag,p.x,p.y+2.5,p.z)}}
+    if(G.pvp&&!p.st.tn&&!losClear(L,me.x,me.z,p.x,p.z))p.tag.style.display='none';else{setT(p.tag,`${talking(p)?'🔊 ':''}${p.st.n}　${p.st.al?Math.ceil(p.st.hp):'倒下了'}`);place(p.tag,p.x,p.y+2.5,p.z)}}
   for(const n of nums){if(n.t<=0){n.el.style.display='none';continue}n.t-=dt;n.y+=dt*1.3;place(n.el,n.x,n.y,n.z);n.el.style.opacity=clamp(n.t*3,0,1)}
   simPts(dt);drawWisps(dt,t);
   if(Math.random()<.2)burst(fx+(Math.random()-.5)*12,Math.random()*3.2,fz+(Math.random()-.5)*12,1,'#4a3c30',.15,.2,3,.05);
@@ -1517,7 +1631,7 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=
 // 标签页切到后台时，联机的逻辑也要继续跑
 try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'],{type:'text/javascript'})));w.onmessage=()=>{const n=performance.now();if(net.t&&n-lastFrame>200){const dt=clamp((n-last)/1000,0,.15);last=n;try{step(dt)}catch(e){console.error(e)}}}}catch{}
 addEventListener('resize',resize);
-if(location.hash==='#debug')window.__g={run:()=>run,store,saveMid,bot,G,me,cam,net,tut,W:()=>W,L:()=>L,enemies,keys,press,release,step,hostStart,genLevel,ev,A,ren,THREE,scene,camera,frame,visuals,moveCam,comp,input,probe,judgeFps,low:()=>autoLow,mouse:()=>({locked,noLock,everLocked,lockTry})};
+if(location.hash==='#debug')window.__g={tts,vc,ears,vmove,vEnc,vDec,voiceCmd,run:()=>run,store,saveMid,bot,G,me,cam,net,tut,W:()=>W,L:()=>L,enemies,keys,press,release,step,hostStart,genLevel,ev,A,ren,THREE,scene,camera,frame,visuals,moveCam,comp,input,probe,judgeFps,low:()=>autoLow,mouse:()=>({locked,noLock,everLocked,lockTry})};
 resize();menuScene();drawMenu();$('loading').hidden=true;requestAnimationFrame(frame);
 </script>
 </body>
