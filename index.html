@@ -877,23 +877,62 @@ function applyHost(h){G.pvp=!!h.vs;const rd=num(h.rd);
   for(const id of[...enemies.keys()])if(!seen.has(id))removeEnemy(id)}
 const rid=()=>Math.random().toString(36).slice(2,10);
 const loadScript=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('联机组件加载失败，请检查网络'));document.head.append(s)});
-// 方式一：浏览器之间直接相连（房主做中转）
-async function rtcJoin(code,create){if(!window.Peer)await loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
-  const pid='xuelang-maze-1-'+code.toLowerCase();net.id=rid();const all=new Map(),conns=new Map();
-  return new Promise((ok,no)=>{const o={config:{iceServers:[{urls:['stun:stun.miwifi.com:3478','stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'}};const pr=create?new Peer(pid,o):new Peer(o);const tm=setTimeout(()=>{no(new Error('连接超时。两边网络可能不允许直连，换个网络再试'));pr.destroy()},20000);
-    pr.on('error',e=>{const t={'unavailable-id':'这个房间码正被占用，再点一次创建','peer-unavailable':'没有找到这个房间，检查一下房间码','network':'连不上联机服务器','browser-incompatible':'这个浏览器不支持联机'}[e.type];clearTimeout(tm);if(!net.t)no(new Error(t||'联机出错：'+e.type))});
-    if(create)pr.on('open',()=>{clearTimeout(tm);pr.on('connection',c=>{c.on('data',d=>{if(!d||typeof d.i!=='string'||d.i===net.id)return;if(conns.size>=5&&!conns.has(d.i)){c.close();return}conns.set(d.i,c);all.set(d.i,d.s);onState(d.i,d.s)});const bye=()=>{for(const[i,k]of conns)if(k===c){conns.delete(i);all.delete(i);onLeave(i)}};c.on('close',bye);c.on('error',bye)});
-      pr.on('disconnected',()=>{try{pr.reconnect()}catch{}});
-      ok({send(s){for(const[i,c]of conns)if(c.open)c.send({m:[[net.id,s],...[...all].filter(a=>a[0]!==i)]})},leave(){pr.destroy()}})});
-    else pr.on('open',()=>{const c=pr.connect(pid,{reliable:true,serialization:'json'});let known=new Set();c.on('open',()=>{clearTimeout(tm);ok({send(s){if(c.open)c.send({i:net.id,s})},leave(){pr.destroy()}})});
-      c.on('data',d=>{if(!d||!Array.isArray(d.m))return;const now=new Set();for(const[i,s]of d.m){now.add(i);onState(i,s)}for(const i of known)if(!now.has(i))onLeave(i);known=now});c.on('close',()=>{for(const i of[...net.peers.keys()].filter(i=>i!==net.hostId))onLeave(i);if(net.hostId)onLeave(net.hostId)})})})}
+// 方式一：独立网页。先试浏览器直连；直连不通（两边网络不允许）就走自己的中转
+const RELAY='wss://xuelang-game.pages.dev/room/';
+const NO_ROOM='没有找到这个房间，检查一下房间码';
+// 房主的总机：直连和中转进来的人都汇总到这里
+function mkHub(){const all=new Map(),link=new Map();return{all,link,
+  recv(d,c){if(!d||typeof d.i!=='string'||d.i===net.id)return;if(link.size>=5&&!link.has(d.i)){c.kick(d.i);return}link.set(d.i,c);all.set(d.i,d.s);onState(d.i,d.s)},
+  drop(c,id){for(const[i,k]of[...link])if(k===c&&(id===undefined||i===id)){link.delete(i);all.delete(i);onLeave(i)}}}}
+// 队员：收房主发来的全员状态
+function mkGuest(){let known=new Set();return{
+  recv(d){if(!d||!Array.isArray(d.m))return;const now=new Set();for(const[i,s]of d.m){now.add(i);onState(i,s)}for(const i of known)if(!now.has(i))onLeave(i);known=now},
+  lost(){for(const i of[...net.peers.keys()].filter(i=>i!==net.hostId))onLeave(i);if(net.hostId)onLeave(net.hostId)}}}
+const roomErr=t=>Object.assign(new Error(t),{room:true});
+async function rtcPeer(pid){if(!window.Peer)await loadScript('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js');
+  const o={config:{iceServers:[{urls:['stun:stun.miwifi.com:3478','stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}],sdpSemantics:'unified-plan'}};return pid?new Peer(pid,o):new Peer(o)}
+function rtcOpen(pr,go){return new Promise((ok,no)=>{const fail=e=>{clearTimeout(tm);no(e);pr.destroy()},tm=setTimeout(()=>fail(new Error('连接超时，换个网络再试')),20000);let up=false;
+  pr.on('error',e=>{if(up)return;const t={'unavailable-id':'这个房间码正被占用，再点一次创建','network':'连不上联机服务器','browser-incompatible':'这个浏览器不支持联机'}[e.type];fail(e.type==='peer-unavailable'?roomErr(NO_ROOM):new Error(t||'联机出错：'+e.type))});
+  pr.on('open',()=>{if(!up)go(t=>{up=true;clearTimeout(tm);ok(t)})})})}
+async function rtcHost(code,hub){const pr=await rtcPeer('xuelang-maze-1-'+code);return rtcOpen(pr,done=>{
+  pr.on('connection',c=>{const l={kick(){c.close()}};c.on('data',d=>hub.recv(d,l));l.c=c;const bye=()=>hub.drop(l);c.on('close',bye);c.on('error',bye)});
+  pr.on('disconnected',()=>{try{pr.reconnect()}catch{}});
+  done({send(s){for(const[i,l]of hub.link)if(l.c?.open)l.c.send({m:[[net.id,s],...[...hub.all].filter(a=>a[0]!==i)]})},leave(){pr.destroy()}})})}
+async function rtcGuest(code,guest){const pr=await rtcPeer(),id=net.id;return rtcOpen(pr,done=>{const c=pr.connect('xuelang-maze-1-'+code,{reliable:true,serialization:'json'});let left=false;
+  c.on('open',()=>done({send(s){if(c.open)c.send({i:id,s})},leave(){left=true;pr.destroy()}}));
+  c.on('data',d=>{if(!left)guest.recv(d)});c.on('close',()=>{if(!left)guest.lost()})})}
+// 中转连接：断线会自己重连几次
+function relayOpen(code,role,onMsg,onEnd){const id=net.id,key=rid()+rid();let ws=null,left=false,tries=0;
+  const beat=setInterval(()=>{if(ws?.readyState===1)ws.send('ping')},20000);
+  const end=()=>{if(left)return;left=true;clearInterval(beat);onEnd?.()};
+  const retry=()=>{if(left)return;if(++tries>6){end();return}setTimeout(()=>{if(!left)dial().catch(retry)},700*tries)};
+  const dial=()=>new Promise((ok,no)=>{const w=new WebSocket(`${RELAY}${code}?role=${role}&i=${id}&k=${key}`);let up=false;const tm=setTimeout(()=>{no(new Error('连不上中转服务器'));w.close()},8000);
+    w.onmessage=e=>{const d=e.data;if(d==='!ok'){clearTimeout(tm);if(left){w.close(1000);return}up=true;tries=0;ws=w;ok()}else if(d!=='pong'&&!left)onMsg(d)};
+    w.onclose=e=>{clearTimeout(tm);if(!up){no(e.code===4404?roomErr(NO_ROOM):e.code===4003?roomErr('房间已经满了'):new Error(e.code===4009?'这个房间码正被占用，再点一次创建':'连不上中转服务器'));return}if(ws!==w)return;ws=null;if(e.code>=4000)end();else retry()}});
+  const t={send(d){if(ws?.readyState===1&&ws.bufferedAmount<131072)ws.send(d)},leave(){left=true;clearInterval(beat);ws?.close(role==='host'?4000:1000)}};
+  return dial().then(()=>t,e=>{left=true;clearInterval(beat);throw e})}
+const parse=d=>{try{return JSON.parse(d)}catch{return null}};
+async function relayHost(code,hub){const l={kick(i){t.send('!kick:'+i)}};const t=await relayOpen(code,'host',d=>{if(d.startsWith('!bye:'))hub.drop(l,d.slice(5));else hub.recv(parse(d),l)},()=>hub.drop(l));
+  return{send(s){if([...hub.link.values()].includes(l))t.send(JSON.stringify({m:[[net.id,s],...hub.all]}))},leave:t.leave}}
+async function relayGuest(code,guest){const id=net.id,t=await relayOpen(code,'guest',d=>guest.recv(parse(d)),()=>guest.lost());return{send(s){t.send(JSON.stringify({i:id,s}))},leave:t.leave}}
+async function webJoin(code,create){code=code.toLowerCase();net.id=rid();const on=[];let over=false;
+  const lim=ms=>new Promise(r=>setTimeout(r,ms));
+  // 房主两条路都开着；队员谁先通就用谁，另一条关掉
+  const add=p=>p.then(t=>{if(over||(!create&&on.length)){t.leave();return}on.push(t)});
+  const hub=create&&mkHub(),guest=!create&&mkGuest();
+  const rtc=create?rtcHost(code,hub):rtcGuest(code,guest);
+  const relay=create?relayHost(code,hub):Promise.race([lim(4000),rtc.catch(()=>{})]).then(()=>on.length?new Promise(()=>{}):relayGuest(code,guest));
+  // 中转说没有这个房间时，再给直连 4 秒，不用干等到超时
+  const no=create?[]:[relay.then(()=>new Promise(()=>{}),e=>e.room?lim(4000).then(()=>{throw e}):new Promise(()=>{}))];
+  try{await Promise.race([Promise.any([add(rtc),add(relay)]),...no])}catch(e){over=true;const es=e.errors||[e];throw es.findLast(x=>x.room)||es[0]}
+  return{get via(){return on.length},send(s){for(const t of on)t.send(s)},leave(){over=true;for(const t of on)t.leave()}}}
 // 方式二：发布成 Claude 网页时用平台的实时房间
 async function roomJoin(code){const lim=ms=>new Promise(r=>setTimeout(()=>r(null),ms));const room=await Promise.race([window.claude.use('room'),lim(15000)]);if(!room)throw new Error('当前页面没有联机权限：需要登录，并且被邀请到这个页面');
   const r=await room.join('maze-'+code.toLowerCase());const mine=()=>r.peers().find(p=>p.sameTab);for(let i=0;i<50&&!mine();i++)await lim(100);net.id=mine()?.peer||rid();
   r.onPeers(c=>{for(const p of c.peers)if(!p.sameTab&&p.presence.d)onState(p.peer,p.presence.d);for(const p of c.left)onLeave(p.peer)});
   return{send(s){r.presence({d:s}).catch(()=>{})},leave(){r.leave()}}}
 async function connect(code,create){leaveNet();net.code=code;net.col=create?0:1+Math.floor(Math.random()*5);G.multi=true;G.host=create;G.ph=0;G.rd=create?Math.floor(Math.random()*1e6):-1;
-  try{net.t=window.claude?.use?await roomJoin(code):await rtcJoin(code,create);me.id=net.id;pushNet(true);
+  try{net.t=window.claude?.use?await roomJoin(code):await webJoin(code,create);me.id=net.id;pushNet(true);
     if(!create){for(let i=0;i<80&&!net.hostId;i++)await new Promise(r=>setTimeout(r,100));if(!net.hostId)throw new Error('没有找到这个房间，检查一下房间码')}}
   catch(e){leaveNet();throw e.code?new Error(e.code==='not_permitted'?'你的账号不能在这个页面里联机':'联机连接失败，再试一次'):e}}
 function leaveNet(){if(net.t){try{net.t.leave()}catch{}}net.t=null;for(const p of net.peers.values()){scene.remove(p.h.g,p.pillar);p.tag.remove()}net.peers.clear();net.q=[];net.hostId=null;net.elect=false;net.id='me';G.multi=false;G.host=true;G.pvp=false}
