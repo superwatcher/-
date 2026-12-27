@@ -38,6 +38,7 @@ h3{margin:0 0 10px;font-size:18px;line-height:1.3;font-weight:700;color:var(--go
 .btn:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .sheet{width:min(900px,100%);padding:8px 0}
+.mapMakerSheet{width:min(900px,100%)}.mapMakerTools{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}.mapCode{width:100%;font-family:ui-monospace,monospace;font-size:13px;resize:vertical}#mapEditGrid{display:grid;grid-template-columns:repeat(var(--cols),20px);width:max-content;max-width:100%;overflow:auto;gap:2px;padding:8px;background:#080605;border:1px solid var(--line);touch-action:pan-x pan-y}.mapCell{width:20px;height:20px;min-width:20px;padding:0;border:0;background:#574940}.mapCell.wall{background:#17100e}.mapCell.door{background:#a64c2a}.mapCell.locked{opacity:.7}.mapCell:focus-visible{outline:2px solid var(--hot);outline-offset:0}
 .foot{margin:22px 0 0}
 .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 48px;margin-top:18px}
 .box{padding:18px 20px 20px;background:#120c0ad9;border:1px solid var(--line);border-radius:4px}
@@ -175,7 +176,7 @@ td.n,th.n{text-align:right}
 #pads{position:absolute;right:12px;bottom:86px;width:196px;height:182px}
 #pads button{position:absolute;width:56px;height:56px;border-radius:50%;border:1px solid #e2d6c180;background:conic-gradient(#050302e6 calc(var(--cd,0)*360deg),#2c1f19cc 0);font-size:14px;font-weight:700;padding:0;touch-action:none}
 #pads .hit{right:0;bottom:0;width:80px;height:80px;font-size:19px;background:#7d1b11e0;border-color:#ff8a6a99}
-#pads .jump{right:90px;bottom:0}#pads .roll{right:76px;bottom:62px}#pads .spec{right:12px;bottom:92px}#pads .use{right:140px;bottom:42px}#pads .howl{right:80px;bottom:124px}
+#pads .jump{right:90px;bottom:0}#pads .roll{right:76px;bottom:62px}#pads .spec{right:12px;bottom:92px}#pads .use{right:140px;bottom:42px}#pads .howl{right:80px;bottom:124px}#pads .wskill{right:140px;bottom:124px}
 #pads .cd{font-size:19px}#pads .off:not(.cd){color:#e2d6c180;border-color:#e2d6c140}
 #pads .on{border:2px solid var(--gold);color:var(--gold)}
 #tPause,#tSkip{position:absolute;border:1px solid #e2d6c180;background:#1a1411cc;font-size:14px;font-weight:700;padding:0;touch-action:none}
@@ -222,6 +223,9 @@ td.n,th.n{text-align:right}
 @media(max-width:640px){#comm{left:14px;top:250px}}
 @media(max-height:480px){#comm{left:14px;top:104px;flex-direction:row;flex-wrap:wrap;width:min(300px,34vw)}#comm button{min-height:28px;padding:1px 8px}}
 @media(prefers-reduced-motion:reduce){#timer.low{animation:none}.card,.menu button,.btn,.bar i.lag{transition:none}}
+/* 返回按钮：固定在屏幕左上角，页面滚动时也一直在 */
+.hasback{padding-top:max(78px,calc(env(safe-area-inset-top) + 74px))}
+.btn.back{position:fixed;z-index:2;left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));padding:8px 18px 8px 14px;background:#170f0c}.btn.back:hover{background:#2a1d17}.btn.back::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(45deg)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -246,7 +250,7 @@ td.n,th.n{text-align:right}
 </div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="tBag" type="button">背包</button>
   <button id="tMap" data-k="KeyM" aria-label="放大或收起地图">地图</button><button id="tPause" aria-label="暂停">Ⅱ</button><button id="tSkip" hidden>跳过指引</button>
-  <div id="pads"><button class="howl" data-k="KeyT">嚎叫</button><button class="use" data-k="KeyE">互动</button><button class="spec" data-k="Alt">绝技</button><button class="roll" data-k="ShiftLeft">闪避</button><button class="jump" data-k="Space">跳</button><button class="hit" data-k="Hit">攻击</button></div></div>
+  <div id="pads"><button class="howl" data-k="KeyT">嚎叫</button><button class="use" data-k="KeyE">互动</button><button class="spec" data-k="Alt">绝技</button><button class="wskill" data-k="KeyF">武器技</button><button class="roll" data-k="ShiftLeft">闪避</button><button class="jump" data-k="Space">跳</button><button class="hit" data-k="Hit">攻击</button></div></div>
 
 <div id="comm" hidden><button data-comm="mic"></button><button data-comm="chat">打字<kbd>Enter</kbd></button><button data-comm="say">说话转文字<kbd>B</kbd></button><span id="talkers"></span></div>
 <form id="chat" hidden><input id="chatIn" class="field" maxlength="60" autocomplete="off" aria-label="发给队友的话" placeholder="发给队友的话"><button type="button" class="btn ghost" id="chatMic">说话</button><button class="btn">发送</button></form>
@@ -264,6 +268,7 @@ td.n,th.n{text-align:right}
     <button id="bRel">诡物图鉴 <small></small></button>
     <button id="bWorkshop">强化与换装 <small></small></button>
     <button id="bOps">选择干员 <small></small></button>
+    <button id="bMapMaker">自定义地图 <small>制作、分享和游玩</small></button>
     <button id="bMods">模组工坊 <small></small></button>
     <button id="bSet">设置与操作</button>
   </nav>
@@ -271,7 +276,9 @@ td.n,th.n{text-align:right}
   <p class="hint" id="loading">正在点亮火把…</p>
 </main>
 
-<section id="lobby" class="page mid" hidden><div class="sheet">
+<section id="mapMaker" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet mapMakerSheet"><h2>自定义地图</h2><p class="hint">点击地图里的墙格切换墙壁和通道。起点、出口和密室门会保留。生成分享码后，好友可以粘贴导入并游玩同一张地图。</p><div class="mapMakerTools"><button class="btn" id="mapRefresh">生成新地图</button><button class="btn" id="mapPlay">游玩这张地图</button></div><div id="mapEditGrid" aria-label="地图编辑网格"></div><h3>地图分享码</h3><p class="hint">复制下面的代码发给好友；好友在这里粘贴后点“导入分享码”。</p><textarea id="mapCode" class="field mapCode" rows="4" spellcheck="false" placeholder="地图分享码"></textarea><div class="mapMakerTools"><button class="btn" id="mapExport">生成分享码</button><button class="btn" id="mapImport">导入分享码</button></div><p id="mapStatus" class="hint" role="status"></p></div></section>
+
+<section id="lobby" class="page mid hasback" hidden><button class="btn ghost back" id="bLeave">返回</button><div class="sheet">
   <h2>联机</h2>
   <div id="lbIn">
     <p class="row"><label for="nick">你的名字</label><input id="nick" class="field" maxlength="10" autocomplete="off" placeholder="最多 10 个字"></p>
@@ -290,20 +297,19 @@ td.n,th.n{text-align:right}
     <p class="row foot"><button class="btn" id="bStart">开始</button><span class="hint" id="waitHint"></span></p>
   </div>
   <p class="err" id="lbErr" role="status"></p>
-  <button class="btn ghost" id="bLeave">返回</button>
 </div></section>
 
-<section id="relic" class="page mid" hidden><div class="sheet"><h2>诡物图鉴</h2><p class="hint">每一件都藏在某面墙的后面。已经找到 <b class="num" id="relicN"></b> 件。</p><div class="tally"><i id="relicBar"></i></div><div class="relics" id="relicList"></div><button class="btn ghost" data-back>返回</button></div></section>
+<section id="relic" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet"><h2>诡物图鉴</h2><p class="hint">每一件都藏在某面墙的后面。已经找到 <b class="num" id="relicN"></b> 件。</p><div class="tally"><i id="relicBar"></i></div><div class="relics" id="relicList"></div></div></section>
 
-<section id="workshop" class="page mid" hidden><div class="sheet"><h2>强化与换装</h2><p class="hint">诡物碎片：<b class="num" id="workPoints"></b>。找到诡物可获得碎片，用来强化角色。</p><div class="workgrid" id="workGrid"></div><h3>护甲装备</h3><p class="hint">护甲会显示在角色身上；防御越高，移动速度越慢。</p><div class="skins" id="armorList"></div><h3>角色外观</h3><p class="hint">选择一套披风颜色，进入游戏后立即生效。</p><div class="skins" id="skinList"></div><button class="btn ghost" data-back>返回</button></div></section>
+<section id="workshop" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet"><h2>强化与换装</h2><p class="hint">诡物碎片：<b class="num" id="workPoints"></b>。找到诡物可获得碎片，用来强化角色。</p><div class="workgrid" id="workGrid"></div><h3>护甲装备</h3><p class="hint">护甲会显示在角色身上；防御越高，移动速度越慢。</p><div class="skins" id="armorList"></div><h3>角色外观</h3><p class="hint">选择一套披风颜色，进入游戏后立即生效。</p><div class="skins" id="skinList"></div></div></section>
 
-<section id="mods" class="page mid" hidden><div class="sheet"><h2>模组工坊</h2><p class="hint">选择游戏组合，也可以勾选功能后保存成自己的模组包。设置会保存在这台设备上。</p><div class="modsaved" id="modSaved"></div><div class="modgrid" id="modGrid"></div><div class="box"><h3>创建自己的模组包</h3><p class="hint">勾选上面的功能，输入名称并保存。你可以把多个功能组合在一起。</p><div class="row"><input id="modName" class="field" maxlength="24" placeholder="模组包名称"><button class="btn" id="saveMod">保存并启用</button></div></div><p class="foot"><button class="btn ghost" data-back>返回</button></p></div></section>
+<section id="mods" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet"><h2>模组工坊</h2><p class="hint">选择游戏组合，也可以勾选功能后保存成自己的模组包。设置会保存在这台设备上。</p><div class="modsaved" id="modSaved"></div><div class="modgrid" id="modGrid"></div><div class="box"><h3>创建自己的模组包</h3><p class="hint">勾选上面的功能，输入名称并保存。你可以把多个功能组合在一起。</p><div class="row"><input id="modName" class="field" maxlength="24" placeholder="模组包名称"><button class="btn" id="saveMod">保存并启用</button></div></div></div></section>
 
-<section id="operators" class="page mid" hidden><div class="sheet"><h2>选择干员</h2><p class="hint">已收录当前 18 名干员。点选后会保存；各项数值为本游戏中的适配值，专属技能按本游戏玩法调整。</p><div class="opgrid" id="opGrid"></div><button class="btn ghost" data-back>返回</button></div></section>
+<section id="operators" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet"><h2>选择干员</h2><p class="hint">已收录当前 18 名干员。点选后会保存；各项数值为本游戏中的适配值，专属技能按本游戏玩法调整。</p><div class="opgrid" id="opGrid"></div></div></section>
 
-<section id="saves" class="page mid" hidden><div class="sheet"><h2>存档</h2><p class="hint" id="svNow"></p><p class="err" id="svMsg" role="status"></p><div id="svList"></div><p class="hint">存档保存在这个浏览器里。换设备、换网址或清除浏览器数据后就看不到了。联机的进度不存档。</p><p class="foot"><button class="btn ghost" data-back>返回</button></p></div></section>
+<section id="saves" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet"><h2>存档</h2><p class="hint" id="svNow"></p><p class="err" id="svMsg" role="status"></p><div id="svList"></div><p class="hint">存档保存在这个浏览器里。换设备、换网址或清除浏览器数据后就看不到了。联机的进度不存档。</p></div></section>
 
-<section id="setting" class="page mid" hidden><div class="sheet"><h2>设置与操作</h2>
+<section id="setting" class="page mid hasback" hidden><button class="btn ghost back" data-back>返回</button><div class="sheet"><h2>设置与操作</h2>
   <div class="split">
     <div>
       <div class="opt"><label for="sVol">音量</label><span class="rng"><input id="sVol" type="range" min="0" max="1" step=".05"><output class="num" for="sVol"></output></span></div>
@@ -318,12 +324,11 @@ td.n,th.n{text-align:right}
       <div class="opt" id="tutRow"><span>新手指引</span><button class="btn ghost" id="bTut">下一局再看一次</button></div>
     </div>
     <div>
-      <dl class="keys kb"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移动</dd><dt>鼠标 / 方向键</dt><dd>转视角</dd><dt>左键 / <kbd>J</kbd></dt><dd>攻击或开火，在空中就是跳劈</dd><dt>右键 / <kbd>K</kbd></dt><dd>干员主动技能</dd><dt><kbd>I</kbd></dt><dd>打开背包切换已解锁武器</dd><dt><kbd>空格</kbd></dt><dd>跳</dd><dt><kbd>Shift</kbd></dt><dd>闪避</dd><dt><kbd>E</kbd></dt><dd>开暗门、开宝箱、拿武器</dd><dt><kbd>M</kbd></dt><dd>放大或收起地图</dd><dt><kbd>T</kbd></dt><dd>干员战术技能</dd><dt><kbd>V</kbd></dt><dd>联机时开关麦克风</dd><dt><kbd>Enter</kbd></dt><dd>联机时打字</dd><dt><kbd>B</kbd></dt><dd>联机时说话转文字</dd></dl>
+      <dl class="keys kb"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>移动</dd><dt>鼠标 / 方向键</dt><dd>转视角</dd><dt>左键 / <kbd>J</kbd></dt><dd>攻击或开火，在空中就是跳劈</dd><dt>右键 / <kbd>K</kbd></dt><dd>干员主动技能</dd><dt><kbd>F</kbd></dt><dd>武器技能：盾牌护盾、剑跳劈、长矛突进</dd><dt><kbd>I</kbd></dt><dd>打开背包切换已解锁武器</dd><dt><kbd>空格</kbd></dt><dd>跳</dd><dt><kbd>Shift</kbd></dt><dd>闪避</dd><dt><kbd>E</kbd></dt><dd>开暗门、开宝箱、拿武器</dd><dt><kbd>M</kbd></dt><dd>放大或收起地图</dd><dt><kbd>T</kbd></dt><dd>干员战术技能</dd><dt><kbd>V</kbd></dt><dd>联机时开关麦克风</dd><dt><kbd>Enter</kbd></dt><dd>联机时打字</dd><dt><kbd>B</kbd></dt><dd>联机时说话转文字</dd></dl>
       <dl class="keys tc"><dd>左手拖动移动，右手拖动转视角。跳起来再点「攻击」是跳劈。右侧「绝技」和「战术」按钮使用当前干员技能；右上角地图可以放大。</dd></dl>
       <p class="legend"><span>地图（不画密室）</span><span><i style="background:#ff4a2e"></i>谜题</span><span><i style="background:#e9b659"></i>宝箱</span><span><i style="background:#8a7a68;border-radius:0"></i>出口</span></p>
     </div>
-  </div>
-  <p class="foot"><button class="btn ghost" data-back>返回</button></p></div></section>
+  </div></div></section>
 
 <section id="pause" class="page mid" hidden><div class="sheet" style="width:min(420px,100%)"><h2>暂停</h2><p class="hint" id="pHint"></p><p class="hint" id="pUps"></p><div class="menu"><button id="bResume" class="main">继续</button><button id="bPSave">存档 <small>保存或读取进度</small></button><button id="bPSet">设置与操作</button><button id="bQuit">离开这一局 <small></small></button></div></div></section>
 
@@ -360,9 +365,9 @@ const GLYPHS=['☽','✶','⚱','☥','♆','⚶'];
 const PKINDS=['闭着眼','没有嘴'];
 const WEAPONS=[
   {n:'空手',d:'去石台上选一件武器',dmg:9,reach:1.9,arc:1.0,t:.38,sp:'—'},
-  {n:'剑',d:'快，范围宽。绝技：旋风斩',dmg:24,reach:2.7,arc:1.15,t:.4,sp:'旋风斩'},
-  {n:'长矛',d:'打得远。绝技：掷矛，贯穿一条线',dmg:30,reach:4.3,arc:.42,t:.55,sp:'掷矛'},
-  {n:'盾牌',d:'生命 +40。绝技：按住格挡，掐准时机可以震晕',dmg:17,reach:2.3,arc:1.2,t:.46,sp:'格挡'},
+  {n:'剑',d:'快，范围宽。武器技能：跃起后向下跳劈。',dmg:24,reach:2.7,arc:1.15,t:.4,sp:'跳劈'},
+  {n:'长矛',d:'打得远。武器技能：向前爆发移动。',dmg:30,reach:4.3,arc:.42,t:.55,sp:'快速移动'},
+  {n:'盾牌',d:'生命 +40。武器技能：展开护盾，短时间减少受到的伤害。',dmg:17,reach:2.3,arc:1.2,t:.46,sp:'护盾'},
   {n:'手枪',d:'远距离点射，弹道稳定。按攻击键发射子弹。',dmg:34,reach:24,arc:.18,t:.48,sp:'点射',fire:{rate:.28,range:24,pellets:1,spread:.012,pellet:34,color:0xffd27a}},
   {n:'霰弹枪',d:'近距离扇形发射多枚弹丸。',dmg:48,reach:9,arc:.72,t:.82,sp:'散射',fire:{rate:.72,range:9,pellets:7,spread:.22,pellet:7,color:0xffc66d}},
   {n:'加特林 + 小刀',d:'右手加特林连射，左手小刀近战。按住攻击键持续射击。',dmg:11,reach:26,arc:.16,t:.14,sp:'持续射击',fire:{rate:.075,range:26,pellets:1,spread:.035,pellet:11,color:0xffa44f}},
@@ -403,6 +408,18 @@ const cc=c=>c*P+3.5;
 function genLevel(seed,ch,lv){
   for(let k=0;;k++){const L=tryLevel(seed+k*7919,ch,lv);if(L){genFeat(L);return L}}
 }
+let mapDraft=null,activeCustomMap=null;
+function mapFromCode(seed,edits){const L=genLevel(seed,1,1);for(const[i,v]of edits)L.g[i]=v;return L}
+function mapEdits(L){const base=genLevel(L.seed,1,1),out=[];for(let i=0;i<L.g.length;i++)if(L.g[i]!==base.g[i])out.push([i,L.g[i]]);return out}
+function drawMapEditor(){if(!mapDraft)return;const grid=$('mapEditGrid');grid.replaceChildren();grid.style.setProperty('--cols',mapDraft.G);const st=mapDraft.start,ec=mapDraft.exit.c,locked=new Set([2*st.x+1+(2*st.z+1)*mapDraft.G,2*(ec%mapDraft.n)+1+(2*Math.floor(ec/mapDraft.n)+1)*mapDraft.G]);for(const s of mapDraft.secrets)locked.add(s.t);
+  for(let i=0;i<mapDraft.g.length;i++){const b=document.createElement('button'),v=mapDraft.g[i],fixed=i<mapDraft.G||i>=mapDraft.G*(mapDraft.G-1)||i%mapDraft.G===0||i%mapDraft.G===mapDraft.G-1||v===2||locked.has(i);b.type='button';b.className='mapCell'+(v===1?' wall':'')+(v===2?' door':'')+(fixed?' locked':'');b.disabled=fixed;b.title=fixed?(v===2?'密室门或起点/出口':'边界墙或起点/出口'):v===1?'墙（点击开通道）':'通道（点击建墙）';b.setAttribute('aria-label',`第${i%mapDraft.G+1}列第${Math.floor(i/mapDraft.G)+1}行，${v===1?'墙':'通道'}${fixed?'，锁定':''}`);b.onclick=()=>{mapDraft.g[i]=mapDraft.g[i]===1?0:1;saveMapDraft();drawMapEditor()};grid.append(b)}
+  $('mapStatus').textContent=`地图 ${mapDraft.G} × ${mapDraft.G} 格。棕色为通道，深色为墙，橙色为密室门。`}
+function saveMapDraft(){if(mapDraft)store.set('mapDraft',{s:mapDraft.seed,e:mapEdits(mapDraft)})}
+function openMapMaker(){const d=store.get('mapDraft');if(d&&Number.isInteger(d.s)&&Array.isArray(d.e)){try{mapDraft=mapFromCode(d.s,d.e)}catch{newMapDraft()}}else newMapDraft();drawMapEditor();show('mapMaker')}
+function newMapDraft(seed=(Math.random()*2147483647)|0){mapDraft=genLevel(seed,1,1);$('mapCode').value='';saveMapDraft();drawMapEditor()}
+function exportMapCode(){if(!mapDraft)return;const code={v:1,s:mapDraft.seed,e:mapEdits(mapDraft)};$('mapCode').value=JSON.stringify(code);$('mapStatus').textContent='分享码已生成。复制整段代码发给好友即可。'}
+function importMapCode(){try{const d=JSON.parse($('mapCode').value);if(d?.v!==1||!Number.isInteger(d.s)||!Array.isArray(d.e)||d.e.length>1000)throw Error('分享码格式不正确');const base=genLevel(d.s,1,1),safe=[];for(const pair of d.e){if(!Array.isArray(pair)||!Number.isInteger(pair[0])||pair[0]<0||pair[0]>=base.g.length||![0,1].includes(pair[1]))throw Error('地图数据无效');const i=pair[0],x=i%base.G,y=(i-x)/base.G;if(!x||!y||x===base.G-1||y===base.G-1||base.g[i]===2)continue;safe.push(pair)}mapDraft=mapFromCode(d.s,safe);saveMapDraft();drawMapEditor();$('mapStatus').textContent='导入成功。可以继续编辑，或直接游玩。'}catch(e){$('mapStatus').textContent=e.message||'分享码读取失败。'}}
+function playMapDraft(){if(!mapDraft)return;saveMapDraft();activeCustomMap={seed:mapDraft.seed,edits:mapEdits(mapDraft)};newRun(1,1);hostStart(1,1)}
 function tryLevel(seed,ch,lv){
   const R=mulberry(seed), ri=n=>Math.floor(R()*n), pick=a=>a[ri(a.length)];
   const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -846,7 +863,7 @@ function addChest(c){if(W.chests.has(c.id))return;const g=grp(W.root,c.x,0,c.z),
 /* ===================== 5. 游戏状态 ===================== */
 const cam={yaw:0,pitch:.18,d:4.6,x:0,y:2,z:0,shake:0};
 const blankUp=()=>({hp:0,dmg:0,st:0,ls:0,spd:0,slam:0,crit:0,loot:0,dodge:0,glass:0,hunger:0,cd:0});
-const me={id:'me',x:0,y:0,z:0,vy:0,yaw:0,hp:100,mhp:100,st:100,w:0,bag:[0,1,2,3],a:0,k:0,atk:null,cd:0,opCd:0,opTacCd:0,opShield:0,opShieldT:0,dodge:0,ifr:0,ddx:0,ddz:0,slam:false,ground:true,block:false,blockT:0,sp:0,combo:0,comboT:0,stagger:0,
+const me={id:'me',x:0,y:0,z:0,vy:0,yaw:0,hp:100,mhp:100,st:100,w:0,bag:[0,1,2,3],a:0,k:0,atk:null,cd:0,weaponCd:0,jumpSlash:false,opCd:0,opTacCd:0,opShield:0,opShieldT:0,dodge:0,ifr:0,ddx:0,ddz:0,slam:false,ground:true,block:false,blockT:0,sp:0,combo:0,comboT:0,stagger:0,
   alive:true,exited:false,score:0,kills:0,secrets:0,streak:0,streakT:0,taunt:0,tauntCd:0,tauntAll:0,buff:{dmg:0,spd:0,eye:0},doll:false,up:blankUp(),lastHit:'',spd:0,stepT:0};
 let hero=null, companion=null, L=null, enemies=new Map(), orbs=[], rings=[], freeze=0, slowmo=0, spearFx=[], bulletFx=[];
 let botEnabled=store.get('bot',true);
@@ -1025,7 +1042,7 @@ function addScore(n,why){if(me.taunt>0)n*=2;me.score+=n;if(why)feed(`+${n} ${why
 
 /* ===================== 8. 关卡流程 ===================== */
 function newRun(ch=1,lv=1){const bag=modState.enabled.firearms?[0,1,2,3,4,5,6,7,8,9,10]:[0,1,2,3];run={ch,lv,up:blankUp(),w:0,bag,score:0,metaApplied:false};addMeta(run.up);me.up={...run.up};me.w=0;me.bag=[...run.bag];me.score=0;me.doll=false}
-function hostStart(ch,lv){G.rd++;G.ch=ch;G.lv=lv;G.seed=(Math.random()*2**31)|0;startLevel()}
+function hostStart(ch,lv){G.rd++;G.ch=ch;G.lv=lv;G.seed=activeCustomMap?.seed??((Math.random()*2**31)|0);startLevel()}
 // 每人一种颜色，颜色也决定出生站位
 function fixCol(){if(!G.multi||G.host)return;const o=[...net.peers.values()].filter(p=>p.st);if(!o.some(p=>p.st.c===net.col&&(p.id===net.hostId||p.id<net.id)))return;const f=[0,1,2,3,4,5].filter(c=>!o.some(p=>p.st.c===c));if(!f.length)return;net.col=f[Math.floor(Math.random()*f.length)];
   if(G.mode==='play'&&L&&hero){dressMe();if(o.some(p=>hyp(p.st.x-me.x,p.st.z-me.z)<.6)){me.x+=net.col%2?1.2:-1.2;collide(L,me,.45)}}}
@@ -1034,7 +1051,7 @@ function startLevel(){
   ensureBag();
   G.menu=false;G.ph=1;G.t=ROUND;G.pz={done:[],ok:false,prog:0};G.doors.clear();G.opened.clear();G.drops=[];G.firstDrop=false;G.firstExit=false;G.paused=false;G.over=false;G.nextId=100;G.ft={base:ROUND,used:new Set()};freeze=0;slowmo=0;fields.clear();
   for(const id of[...enemies.keys()])removeEnemy(id);clearFx();
-  L=genLevel(G.seed,G.ch,G.lv);L.sig=levelSig(L);autoT=2;buildWorld(L);L.chests.forEach(addChest);W.seen=new Uint8Array(L.n*L.n);W.gaps=mapGaps(L);bigMap(false);
+  L=genLevel(G.seed,G.ch,G.lv);if(activeCustomMap){for(const[i,v]of activeCustomMap.edits)if(i>=0&&i<L.g.length&&[0,1].includes(v))L.g[i]=v;activeCustomMap=null}L.sig=levelSig(L);autoT=2;buildWorld(L);L.chests.forEach(addChest);W.seen=new Uint8Array(L.n*L.n);W.gaps=mapGaps(L);bigMap(false);
   if(modState.enabled.firearms)for(let i=4;i<WEAPONS.length;i++)if(!me.bag.includes(i))me.bag.push(i);
   const st=L.start,k=(fixCol(),G.multi?net.col:0),dir=st.z?1:-1;
   Object.assign(me,{x:st.cx+(k%3-1)*(G.multi?1.3:0),z:st.cz-dir*(2+(k>2?1:0)),y:0,vy:0,alive:true,exited:false,atk:null,dodge:0,ifr:1.5,opCd:0,opTacCd:0,opShield:0,opShieldT:0,slam:false,block:false,sp:0,stagger:0,taunt:0,tauntCd:0,streak:0,buff:{dmg:0,spd:0,eye:0},kills:0,secrets:0,tauntAll:0,a:0,kx:0,kz:0,perf:0,combo:0,comboT:0});hitT=0;near=null;
@@ -1142,11 +1159,13 @@ function press(k){if(G.mode!=='play'||G.paused)return;
   if(k==='Space'){if(me.ground&&me.dodge<=0&&me.stagger<=0){me.vy=7.4;me.ground=false;A.play('jump');tut.jump=true}}
   if(k==='ShiftLeft'||k==='ShiftRight')doDodge();
   if(k==='KeyJ'||k==='Hit')wantAtk=.22;
+  if(k==='KeyF')weaponSkill();
   if(k==='KeyK'||k==='Alt')special(true);
   if(k==='KeyE')interact();if(k==='KeyT')operatorTactical()}
 function release(k){if(k==='KeyK'||k==='Alt')special(false)}
 function doDodge(){const c=me.up.dodge?18:25;if(me.dodge>0||me.st<c||me.stagger>0||me.slam)return;me.st-=c;let[dx,dz]=moveDir();if(!dx&&!dz){dx=-Math.sin(cam.yaw);dz=-Math.cos(cam.yaw)}me.ddx=dx;me.ddz=dz;me.dodge=.4;me.ifr=Math.max(me.ifr,.34+me.up.dodge*.08);me.atk=null;me.block=false;me.yaw=Math.atan2(dx,dz);A.play('dodge');tut.dodge=true}
 function taunt(){if(me.tauntCd>0)return;me.taunt=8;me.tauntCd=20;me.sp=0;me.atk={t:0,d:.8,kind:9};ev('taunt',r2(me.x),r2(me.z));banner('来啊','8 秒内得分翻倍，所有东西都看得见你');cam.shake=.3}
+function weaponSkill(){if(G.mode!=='play'||G.paused||!me.alive||me.exited||me.weaponCd>0||me.dodge>0||me.slam||me.st<22)return;const w=me.w;if(w===3){me.st-=22;me.opShield=.62;me.opShieldT=3.6;me.weaponCd=7;A.play('shield',me.x,me.z);burst(me.x,1,me.z,16,'#9fc8d8',3,2,.4);banner('护盾展开','短时间减少受到的伤害');return}if(w===1){if(!me.ground||me.atk)return;me.st-=22;me.weaponCd=5;me.yaw=aim();me.vy=8.5;me.ground=false;me.jumpSlash=true;A.play('jump');banner('跳劈','落地时向周围劈击');return}if(w===2){if(!me.ground||me.atk)return;doDodge();if(me.dodge>0){me.weaponCd=5;me.buff.spd=1.8;banner('长矛突进','快速移动中')}return}banner('当前武器没有专属技能')}
 function special(on){if(on){operatorPrimary();return}if(me.w===3){me.block=false;return}
   if(me.w>=4){if(!on||!me.w||me.cd>0||me.st<30||me.dodge>0||!me.ground)return;me.st-=30;me.cd=4;me.yaw=aim();const w=WEAPONS[me.w];sweep(w.reach,me.w===5?w.arc*.85:w.arc*.75,me.w===5?1.65:1.8,2,7);A.play('heavy');cam.shake=.18;return}
   if(!on||!me.w||me.atk||me.st<30||me.dodge>0||!me.ground)return;me.st-=30;me.yaw=aim();
@@ -1242,7 +1261,7 @@ function findNear(){near=null;if(!me.alive||me.exited)return;let bd=1e9;const T=
   for(const f of W.feats)if(!G.ft.used.has(f.i))T('feat',f.i,f.x+f.nx*.7,f.z+f.nz*.7,1.8,FEAT[L.th].use);
   for(const r of W.relics)if(!r.taken&&r.s.open)T('relic',r,r.x,r.z,1.6,'拿走这件东西');
   if(!G.pz.ok&&(L.kind!=='K'||L.secrets[0].open))L.pz.forEach((p,i)=>{if(!G.pz.done.includes(i))T('pz',i,p.x,p.z,L.kind==='P'?2.3:1.9,{K:'拿走血钥匙',S:'唤醒这座雕像',B:'点燃火盆',P:'就是这一幅'}[L.kind])})}
-function simMe(dt){const u=me.up,o=activeOperator();me.cd=Math.max(0,me.cd-dt);me.opCd=Math.max(0,me.opCd-dt);me.opTacCd=Math.max(0,me.opTacCd-dt);me.opShieldT=Math.max(0,me.opShieldT-dt);if(me.opShieldT<=0)me.opShield=0;simOver(dt);
+function simMe(dt){const u=me.up,o=activeOperator();me.cd=Math.max(0,me.cd-dt);me.weaponCd=Math.max(0,(me.weaponCd||0)-dt);me.opCd=Math.max(0,me.opCd-dt);me.opTacCd=Math.max(0,me.opTacCd-dt);me.opShieldT=Math.max(0,me.opShieldT-dt);if(me.opShieldT<=0)me.opShield=0;simOver(dt);
   for(const k in me.buff)me.buff[k]=Math.max(0,me.buff[k]-dt);me.ifr=Math.max(0,me.ifr-dt);me.stagger=Math.max(0,me.stagger-dt);me.streakT-=dt;me.tauntCd=Math.max(0,me.tauntCd-dt);if(me.taunt>0){me.taunt-=dt;me.tauntAll+=dt}wantAtk-=dt;
   if(!me.alive){me.dt+=dt;me.a=6;me.k=clamp(me.dt/1.1,0,1);me.y=Math.max(0,me.y-6*dt);me.spd=0;return}
   me.st=clamp(me.st+(me.block?-3:26*(1+u.st))*dt,0,100);if(me.block)me.blockT+=dt;
@@ -1252,7 +1271,7 @@ function simMe(dt){const u=me.up,o=activeOperator();me.cd=Math.max(0,me.cd-dt);m
   if(me.slam){vx*=.3;vz*=.3}
   me.x+=(vx+me.kx)*dt;me.z+=(vz+me.kz)*dt;collide(L,me,.42);me.spd=lerp(me.spd,hyp(vx,vz),1-Math.exp(-14*dt));
   // 跳
-  if(!me.ground){me.vy-=20*dt;if(me.slam)me.vy=Math.min(me.vy,-15);me.y+=me.vy*dt;if(me.y<=0){me.y=0;me.vy=0;me.ground=true;if(me.slam)land();else A.play('step')}}
+  if(!me.ground){me.vy-=20*dt;if(me.jumpSlash&&me.vy<=0){me.jumpSlash=false;me.slam=true;me.slamT=0;A.play('heavy');cam.shake=Math.max(cam.shake,.12)}if(me.slam)me.vy=Math.min(me.vy,-15);me.y+=me.vy*dt;if(me.y<=0){me.y=0;me.vy=0;me.ground=true;if(me.slam)land();else A.play('step')}}
   // 攻击
   if(wantAtk>0&&me.stagger<=0&&me.dodge<=0&&!me.slam){
     if(WEAPONS[me.w]?.fire){if(me.ground)shootGun();wantAtk=0}
@@ -1269,7 +1288,7 @@ function simMe(dt){const u=me.up,o=activeOperator();me.cd=Math.max(0,me.cd-dt);m
   me.a=me.dodge>0?4:me.slam?8:me.atk?me.atk.kind:me.block?5:!me.ground?2:me.spd>.6?1:0;me.k=me.dodge>0?1-me.dodge/.4:me.atk?clamp(me.atk.t/me.atk.d,0,1):me.slam?clamp(me.slamT*3,0,1):0;
   // 出口
   if(G.pz.ok&&hyp(me.x-L.exit.x-L.exit.nx*.6,me.z-L.exit.z-L.exit.nz*.6)<1.15){me.exited=true;me.taunt=0;const n=1+[...net.peers.values()].filter(p=>p.st.ex&&p.st.rd===G.rd).length;addScore(500+Math.round(G.t)*5+(n===1&&G.multi?300:0),'逃出生天');ev('exit',n);A.play('win');hero.g.visible=false;if(G.multi)banner('你逃出去了','等待其他人')}}
-function land(){me.slam=false;const r=2.7*(1+.35*me.up.slam),m=2*(1+.25*me.up.slam);cam.shake=.35;A.play('slam');burst(me.x,.1,me.z,36,'#a89780',6,2.4,.6);shock(me.x,me.z,r,'#ffcf9a');let n=0;for(const f of foes())if(hyp(f.x-me.x,f.z-me.z)-f.rad<r&&f.y<1&&losClear(L,me.x,me.z,f.x,f.z)){strike(f,m,3,7);n++}me.atk={t:0,d:.2,kind:3};tut.slam=true}
+function land(){me.slam=false;me.jumpSlash=false;const r=2.7*(1+.35*me.up.slam),m=2*(1+.25*me.up.slam);cam.shake=.35;A.play('slam');burst(me.x,.1,me.z,36,'#a89780',6,2.4,.6);shock(me.x,me.z,r,'#ffcf9a');let n=0;for(const f of foes())if(hyp(f.x-me.x,f.z-me.z)-f.rad<r&&f.y<1&&losClear(L,me.x,me.z,f.x,f.z)){strike(f,m,3,7);n++}me.atk={t:0,d:.2,kind:3};tut.slam=true}
 
 /* ===================== 10. 怪物（房主模拟） ===================== */
 const fields=new Map();let fieldT=0;
@@ -1363,7 +1382,7 @@ const myPillar=mkPillar('#ff4a2e');
 const _p=new THREE.Vector3();
 function place(el,x,y,z){_p.set(x,y,z).project(camera);if(_p.z>1||Math.abs(_p.x)>1.1||Math.abs(_p.y)>1.1){el.style.display='none';return}el.style.display='';el.style.transform=`translate(${((_p.x+1)/2*innerWidth).toFixed(1)}px,${((1-_p.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-50%)`}
 /* ===================== 12. 界面 ===================== */
-const PAGES=['menu','saves','lobby','relic','workshop','mods','operators','setting','pause','result'];
+const PAGES=['menu','mapMaker','saves','lobby','relic','workshop','mods','operators','setting','pause','result'];
 const show=id=>PAGES.forEach(p=>$(p).hidden=p!==id);
 let bagOpen=false;
 function ensureBag(){if(!Array.isArray(me.bag))me.bag=[0,1,2,3];me.bag=[...new Set(me.bag.filter(k=>Number.isInteger(k)&&WEAPONS[k]))];if(!me.bag.length)me.bag=[0];if(!me.bag.includes(me.w))me.bag.push(me.w)}
@@ -1501,6 +1520,7 @@ $('bRel').onclick=()=>{const l=$('relicList');l.replaceChildren();RELICS.forEach
 $('bWorkshop').onclick=()=>{drawWorkshop();show('workshop')};
 $('bMods').onclick=()=>{drawModWorkshop();show('mods')};
 $('bOps').onclick=()=>{drawOperators();show('operators')};
+$('bMapMaker').onclick=openMapMaker;$('mapRefresh').onclick=()=>newMapDraft();$('mapExport').onclick=exportMapCode;$('mapImport').onclick=importMapCode;$('mapPlay').onclick=playMapDraft;
 $('bBot').onclick=()=>{botEnabled=!botEnabled;store.set('bot',botEnabled);drawMenu()};
 $('saveMod').onclick=()=>{const name=$('modName').value.trim();if(!name){$('modName').focus();return}const enabled={...modState.enabled};const i=modState.custom.findIndex(x=>x.name===name);const pack={name,enabled};if(i>=0)modState.custom[i]=pack;else modState.custom.push(pack);useModPack(name,enabled)};
 const drawRange=(i,t)=>{i.style.setProperty('--v',(i.value-i.min)/(i.max-i.min)*100+'%');i.nextElementSibling.textContent=t};
@@ -1786,7 +1806,11 @@ function fxMark(e,c,d=6){const m=fxSpr(fxT.mark,c,{i:1.2,depthTest:false,rotatio
 function fxShocked(e,c,d=1){let q=0;return fxAdd(null,d,(k,dt)=>{if(enemies.get(e.id)!==e)return false;if((q-=dt)>0)return;q=.1;const w=Math.random()*TAU,h=e.t===4?2.6:1.9;fxBolt([e.x+Math.cos(w)*.5,.2,e.z+Math.sin(w)*.5],[e.x-Math.cos(w)*.4,h,e.z-Math.sin(w)*.4],c,.12,.022,.45)})}
 function fxIce(x,z,n,r,d=2.4,h=1){const g=grp(null);g.position.set(x,0,z);for(let i=0;i<n;i++){const m=new THREE.Mesh(fxIceG,fxIceM),w=i*TAU/n+Math.random()*.5,q=r*(.55+Math.random()*.5),s=(.5+Math.random()*.8)*h;m.position.set(Math.cos(w)*q,0,Math.sin(w)*q);m.rotation.set(Math.sin(w)*.45,Math.random()*3,-Math.cos(w)*.45);m.userData.h=s;m.scale.set(.3*h,s,.3*h);g.add(m)}return fxAdd(g,d,(k,dt,f)=>{const e=Math.min(1,f.t*7,(f.d-f.t)*2.4);for(const m of g.children){m.scale.y=Math.max(.01,m.userData.h*e);m.position.y=m.userData.h*e*.38}},()=>burst(x,.4,z,fxN(12),'#c9efff',2.5,1.5,.5))}
 function fxBoom(x,z,c='#ff8a32',s=1,y=.5,snd='boom'){A.play(snd,x,z);fxShake(x,z,.32*s);fxFlash(x,y+.7,z,c,75*s,.55);fxGlow(x,y+.3,z,'#fff2d8',2.6*s,.16,2);fxRing(x,z,2.7*s,c,.45);for(let i=0;i<fxN(6);i++){const w=Math.random()*TAU,q=Math.random()*.6*s;fxGlow(x+Math.cos(w)*q,y+Math.random()*.9*s,z+Math.sin(w)*q,c,(1+Math.random())*s,.28+Math.random()*.2,1.3)}
-  for(let i=0;i<fxN(5);i++){const w=Math.random()*TAU;fxSmoke(x,y+.2,z,'#4a423d',{s:1.8*s,d:1.7,up:.8,vx:Math.cos(w)*2.2*s,vz:Math.sin(w)*2.2*s,a:.5})}burst(x,y,z,fxN(30),'#ffc46a',7*s,5,.7);burst(x,.2,z,fxN(12),'#6b6058',5*s,5,.9);fxDecal(x,z,1.25*s,fxT.crack,'#0c0807',4)}
+  /* Dust and fragments settle with gravity; the low, dark plume reads as debris, not a neon cloud. */
+  for(let i=0;i<fxN(5);i++){const w=Math.random()*TAU;fxSmoke(x,y+.2,z,'#4a423d',{s:1.8*s,d:1.7,up:.8,vx:Math.cos(w)*2.2*s,vz:Math.sin(w)*2.2*s,a:.5})}
+  burst(x,y,z,fxN(30),'#ffc46a',7*s,5,.7);burst(x,.2,z,fxN(12),'#6b6058',5*s,5,.9);
+  const n=fxN(9);for(let i=0;i<n;i++){const a=Math.random()*TAU,v=(2+Math.random()*5)*s,sz=.04+Math.random()*.09,mat=fxOwn(new THREE.MeshStandardMaterial({color:i%2?0x514b45:0x775a3d,roughness:.92,metalness:.02,transparent:true,depthWrite:false})),m=new THREE.Mesh(i%3?G3.box:G3.tor,mat);let vy=1.8+Math.random()*2.5;m.scale.set(sz*(.7+Math.random()),sz*(.5+Math.random()),sz*(.7+Math.random()));m.rotation.set(Math.random()*TAU,Math.random()*TAU,Math.random()*TAU);m.position.set(x,y+.2,z);fxAdd(m,.45+Math.random()*.55,(k,dt)=>{m.position.x+=Math.cos(a)*v*dt;m.position.z+=Math.sin(a)*v*dt;vy-=9.8*dt;m.position.y=Math.max(.04,m.position.y+vy*dt);if(m.position.y<=.041)vy=Math.max(0,vy)*-.18;m.rotation.x+=dt*7;m.rotation.y+=dt*9;const gx=ti(m.position.x),gz=ti(m.position.z);if(L.solid(gx,gz)){m.position.x-=Math.cos(a)*v*dt*.7;m.position.z-=Math.sin(a)*v*dt*.7}m.material.opacity=1-k})}
+  fxDecal(x,z,1.25*s,fxT.crack,'#0c0807',4)}
 function fxTint(c,a=.5,d=650){const e=$('opfx');if(!e||matchMedia('(prefers-reduced-motion: reduce)').matches)return;e.style.setProperty('--c',c);e.animate?.([{opacity:a},{opacity:0}],{duration:d,easing:'ease-out'})}
 /* ---- 道具模型 ---- */
 const fxFur=M(0x5b4433);
